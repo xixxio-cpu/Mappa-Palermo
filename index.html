@@ -178,6 +178,34 @@
     .det-testi { position:relative; width:100%; max-height:none; overflow:visible; order:3; padding:6px 20px 34px; }
     .det-chiudi { position:fixed; top:12px; right:12px; }
   }
+  /* frecce per passare alle altre foto della stessa categoria */
+  .det-freccia { position:absolute; top:50%; z-index:4; width:52px; height:52px; margin-top:-26px; padding:0; border:0; border-radius:50%; display:grid; place-items:center;
+                 background:rgba(255,255,255,.95); color:#2a98a9; cursor:pointer; box-shadow:0 3px 14px rgba(0,30,40,.45); opacity:0; transform:scale(.6);
+                 transition:opacity .25s ease, transform .3s ease, background .22s ease, color .22s ease, box-shadow .22s ease; }
+  .det-freccia svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; transition:transform .3s cubic-bezier(.3,.7,.3,1); }
+  #det.aperto .det-freccia { opacity:1; transform:none; transition:opacity .4s ease .55s, transform .5s cubic-bezier(.3,1.4,.5,1) .55s, background .22s ease, color .22s ease, box-shadow .22s ease; }
+  .det-freccia:hover { background:#2a98a9; color:#fff; box-shadow:0 5px 20px rgba(0,30,40,.55); }
+  .det-prec:hover svg { transform:translateX(-3px); } .det-succ:hover svg { transform:translateX(3px); }
+  .det-freccia:active { transform:scale(.9) !important; transition-duration:.08s; }
+  .det-freccia:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  .det-freccia[hidden] { display:none; }
+  .det-prec { left:20px; } .det-succ { left:calc(50% - 72px); }
+  .det-conta { position:absolute; left:20px; top:20px; z-index:4; display:flex; align-items:center; gap:8px; padding:6px 12px 7px 9px; border-radius:11px; background:#fff; color:#14262b;
+               font:400 17px var(--ft); letter-spacing:.02em; box-shadow:0 2px 10px rgba(0,30,40,.4); opacity:0; transform:translateY(-8px); transition:opacity .25s ease, transform .3s ease; }
+  .det-conta i { width:11px; height:11px; border-radius:50%; background:var(--c, #25aeb5); box-shadow:0 0 0 1px rgba(0,0,0,.15); }
+  .det-conta b { font-weight:400; color:#2a98a9; }
+  #det.aperto .det-conta { opacity:1; transform:none; transition:opacity .4s ease .5s, transform .5s cubic-bezier(.22,.84,.3,1) .5s; }
+  @media (max-width:799px) {
+    .det-freccia { top:22vh; width:44px; height:44px; margin-top:-22px; }
+    .det-prec { left:12px; } .det-succ { left:auto; right:12px; }
+    .det-conta { left:12px; top:12px; font-size:15px; }
+  }
+  /* viaggio tra due foto: linea tratteggiata che avanza, con la "testa" luminosa */
+  #linee.sopra { z-index:40; }
+  #linee path.viaggio { fill:none; stroke:#e9fbfc; stroke-width:2.6; stroke-dasharray:7 8; stroke-linecap:round; animation:marcia .55s linear infinite; }
+  #linee path.viaggio-alone { fill:none; stroke:rgba(37,174,181,.35); stroke-width:9; stroke-linecap:round; }
+  #linee circle.testa { fill:#fff; filter:drop-shadow(0 0 6px #25aeb5) drop-shadow(0 0 12px rgba(37,174,181,.8)); }
+  @keyframes marcia { to { stroke-dashoffset:-15; } }
   @media (prefers-reduced-motion:reduce) { .det-foto img { transition:opacity .2s ease; } #det.aperto .det-foto img { transform:none; } }
   .sch-chiudi { position:absolute; top:14px; right:14px; z-index:7; width:42px; height:42px; padding:0; border:0; border-radius:50%; display:grid; place-items:center;
                 background:rgba(255,255,255,.95); color:var(--acc-scuro); cursor:pointer; box-shadow:0 2px 10px rgba(0,40,50,.38);
@@ -321,6 +349,9 @@
 <div id="det" hidden role="dialog" aria-modal="true" aria-labelledby="detTitolo">
   <div class="det-velo" id="detVelo"></div>
   <div class="det-foto" id="detFoto"><img id="detImg" alt=""></div>
+  <div class="det-conta" id="detConta"></div>
+  <button class="det-freccia det-prec" id="detPrec" type="button" aria-label="Foto precedente della stessa categoria" title="Precedente (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="det-freccia det-succ" id="detSucc" type="button" aria-label="Foto successiva della stessa categoria" title="Successiva (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <div class="det-modello" id="detModello">
     <canvas id="detTela" aria-label="Modello 3D dell'oggetto: trascina per ruotarlo"></canvas>
     <div class="det-nome"><small>Modello 3D</small><span id="detNomeModello"></span></div>
@@ -407,6 +438,8 @@ let rafAttivo = false;
 function ridisegna() { if (!rafAttivo) { rafAttivo = true; requestAnimationFrame(() => { rafAttivo = false; disegna(); }); } }
 
 function disegnaLinee() {
+  if (typeof viaggio !== 'undefined' && viaggio) { disegnaViaggio2d(); return; }
+  elLinee.classList.remove('sopra');
   if (!selezionato) { elLinee.innerHTML = ''; return; }
   const a = schermo(selezionato);
   elLinee.innerHTML = selezionato.vicini.map(id => perId.get(id)).filter(Boolean)
@@ -704,8 +737,8 @@ function disegna3d() {
   disegnaSfondo();
 
   for (const p of punti) Object.assign(p, { s3:proietta(p.x3, -p.y3, p.z3) });
-  const vic = new Set(selezionato ? selezionato.vicini : []);
-  if (selezionato) {                 // linee verso le immagini più simili
+  const vic = new Set(selezionato && !viaggio ? selezionato.vicini : []);
+  if (selezionato && !viaggio) {     // linee verso le immagini più simili
     ctx.save(); ctx.setLineDash([5, 6]); ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(37,174,181,.9)';
     ctx.beginPath();
     for (const id of selezionato.vicini) { const q = perId.get(id); if (q) { ctx.moveTo(selezionato.s3.x, selezionato.s3.y); ctx.lineTo(q.s3.x, q.s3.y); } }
@@ -714,26 +747,30 @@ function disegna3d() {
   const mono = document.body.classList.contains('monocromo');
   const ordine = punti.slice().sort((a, b) => a.s3.z - b.s3.z);   // prima i lontani
   for (const p of ordine) {
-    const s = p.s3, spento = filtro.size && !filtro.has(p.category) && p !== selezionato && !vic.has(p.id);
+    const capo = p === selezionato || (viaggio && (p === viaggio.da || p === viaggio.a));
+    const spento = !capo && ((filtro.size && !filtro.has(p.category) && !vic.has(p.id)) || (viaggio && p.category !== viaggio.da.category));
+    const s = p.s3;
     let r = raggio(s.k);
-    if (p === selezionato) r *= 2; else if (p === sopra) r *= 1.7; else if (vic.has(p.id)) r *= 1.35;
+    if (capo) r *= 2; else if (p === sopra) r *= 1.7; else if (vic.has(p.id)) r *= 1.35;
     p.r3 = r;
     const nebbia = Math.max(.35, Math.min(1, .62 + s.z * .3));      // i punti lontani sfumano
-    ctx.globalAlpha = (spento ? .13 : 1) * (p === selezionato || p === sopra ? 1 : nebbia);
+    ctx.globalAlpha = (spento ? .13 : 1) * (capo || p === sopra ? 1 : nebbia);
     ctx.beginPath(); ctx.arc(s.x, s.y + r * .12, r + 2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();   // ombra
     if (p.spr) ctx.drawImage(p.spr, s.x - r, s.y - r, r * 2, r * 2);
     else { ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fillStyle = '#1c2a47'; ctx.fill(); }
     const colA = mono ? '#fff' : p.c;
-    if (p === selezionato || p === sopra || vic.has(p.id)) {
+    if (capo || p === sopra || vic.has(p.id)) {
       ctx.beginPath(); ctx.arc(s.x, s.y, r + 1, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
-      ctx.beginPath(); ctx.arc(s.x, s.y, r + 3.5, 0, Math.PI * 2); ctx.lineWidth = p === selezionato ? 4 : 3; ctx.strokeStyle = colA; ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, s.y, r + 3.5, 0, Math.PI * 2); ctx.lineWidth = capo ? 4 : 3; ctx.strokeStyle = colA; ctx.stroke();
     } else {
       ctx.beginPath(); ctx.arc(s.x, s.y, r + 1, 0, Math.PI * 2); ctx.lineWidth = Math.max(2, 3 * Math.min(1.3, s.k)); ctx.strokeStyle = colA; ctx.stroke();
     }
   }
   ctx.globalAlpha = 1;
-  if (selezionato) {                 // onda attorno al punto scelto, come i ping
-    const fase = (performance.now() % 1500) / 1500, s = selezionato.s3, r = selezionato.r3;
+  if (viaggio) disegnaViaggio3d();
+  const bersaglio = viaggio ? viaggio.a : selezionato;
+  if (bersaglio && bersaglio.r3) {    // onda attorno al punto scelto (o di arrivo), come i ping
+    const fase = (performance.now() % 1500) / 1500, s = bersaglio.s3, r = bersaglio.r3;
     ctx.beginPath(); ctx.arc(s.x, s.y, r + 4 + fase * r * 1.4, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(37,174,181,${.85 * (1 - fase)})`; ctx.stroke();
   }
   if (sopra && !trascinato) posizionaEtichetta(sopra);
@@ -879,14 +916,84 @@ function applicaFiltro() {
   aggiornaStati();
 }
 function aggiornaStati() {
-  const vic = new Set(selezionato ? selezionato.vicini : []);
+  const vic = new Set(selezionato && !viaggio ? selezionato.vicini : []);
   for (const p of punti) {
-    const fuori = filtro.size && !filtro.has(p.category);
-    p.el.classList.toggle('sel', p === selezionato);
+    const capo = p === selezionato || (viaggio && (p === viaggio.da || p === viaggio.a));
+    const fuori = (filtro.size && !filtro.has(p.category) && !vic.has(p.id)) || (viaggio && p.category !== viaggio.da.category);
+    p.el.classList.toggle('sel', !!capo);
     p.el.classList.toggle('vicino', vic.has(p.id));
-    p.el.classList.toggle('spento', fuori && p !== selezionato && !vic.has(p.id));
+    p.el.classList.toggle('spento', !!fuori && !capo);
   }
   disegnaLinee();
+}
+
+/* ---------- viaggio tra le foto della stessa categoria (frecce ← →) ---------- */
+let viaggio = null, inViaggio = false;
+const attendi = ms => new Promise(r => setTimeout(r, ms));
+function compagni(p) { return punti.filter(q => q.category === p.category).sort((a, b) => a.id < b.id ? -1 : 1); }
+function statoViaggio() {
+  const t = performance.now(), k = Math.max(0, Math.min(1, (t - viaggio.t0) / viaggio.dur));
+  const e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;           // accelera e frena
+  const alfa = viaggio.tFine ? Math.max(0, 1 - (t - viaggio.tFine) / 1300) : 1;  // dopo l'arrivo sfuma
+  return { k, e, alfa };
+}
+// percorso leggermente curvo tra i due punti (curva quadratica), campionato fino alla frazione e
+function curva(A, B, e, n = 48) {
+  const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2, dx = B.x - A.x, dy = B.y - A.y, L = Math.hypot(dx, dy) || 1;
+  const C = { x:mx - dy / L * L * .18, y:my + dx / L * L * .18 };
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const t = i / n * e, u = 1 - t; pts.push([u * u * A.x + 2 * u * t * C.x + t * t * B.x, u * u * A.y + 2 * u * t * C.y + t * t * B.y]); }
+  return pts;
+}
+function disegnaViaggio3d() {
+  const v = statoViaggio();
+  if (v.alfa <= 0) { viaggio = null; aggiornaStati(); return; }
+  const pts = curva(viaggio.da.s3, viaggio.a.s3, v.e);
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.lineWidth = 9; ctx.strokeStyle = `rgba(37,174,181,${.35 * v.alfa})`; ctx.stroke();
+  ctx.setLineDash([7, 8]); ctx.lineDashOffset = -performance.now() / 36;
+  ctx.lineWidth = 2.6; ctx.strokeStyle = `rgba(233,251,252,${v.alfa})`; ctx.stroke();
+  ctx.setLineDash([]);
+  if (v.k < 1) {                     // testa luminosa
+    const [hx, hy] = pts[pts.length - 1];
+    const g = ctx.createRadialGradient(hx, hy, 0, hx, hy, 18); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(.3, 'rgba(95,208,216,.6)'); g.addColorStop(1, 'rgba(37,174,181,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function disegnaViaggio2d() {
+  const v = statoViaggio();
+  if (v.alfa <= 0) { viaggio = null; elLinee.classList.remove('sopra'); aggiornaStati(); return; }
+  elLinee.classList.add('sopra');
+  const pts = curva(schermo(viaggio.da), schermo(viaggio.a), v.e), d = 'M' + pts.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join('L');
+  const [hx, hy] = pts[pts.length - 1];
+  elLinee.innerHTML = `<g opacity="${v.alfa.toFixed(3)}"><path class="viaggio-alone" d="${d}"/><path class="viaggio" d="${d}"/>${v.k < 1 ? `<circle class="testa" cx="${hx}" cy="${hy}" r="5"/>` : ''}</g>`;
+}
+function cicloViaggio2d() { if (!viaggio || modo3d) return; disegnaViaggio2d(); requestAnimationFrame(cicloViaggio2d); }
+
+async function naviga(dir) {
+  if (inViaggio || !detAperto || !selezionato || animDet) return;
+  const lista = compagni(selezionato); if (lista.length < 2) return;
+  const a = selezionato, b = lista[(lista.indexOf(a) + dir + lista.length) % lista.length];
+  inViaggio = true;
+  await chiudiDettaglio(a, 430);                          // 1. la foto torna nel suo pallino
+  viaggio = { da:a, a:b, t0:performance.now() + 60, dur:1000, tFine:0 };
+  aggiornaStati();                                        // 2. sulla mappa: solo la categoria, linea da a verso b
+  if (modo3d) {
+    const x = b.x3, y = -b.y3, z = b.z3, r = Math.hypot(x, z) || 1e-6;
+    meta3 = { yaw:Math.atan2(-x, z), pitch:Math.max(-.9, Math.min(.9, Math.atan2(y, r))), zoom:Math.max(zoomUtente, 1.45), cx:0, cy:0 };
+  } else {
+    const W = innerWidth, H = innerHeight, d = Math.hypot(b.mx - a.mx, b.my - a.my) || 1;
+    const s = Math.max(vista.s0 * 1.4, Math.min(vista.s0 * 5, Math.min(W, H) * .45 / d));
+    vaiA({ s, x:W / 2 - (a.mx + b.mx) / 2 * s, y:H / 2 - (a.my + b.my) / 2 * s });
+    cicloViaggio2d();
+  }
+  await attendi(1120);
+  viaggio.tFine = performance.now();
+  inViaggio = false;
+  apri(b);                                                // 3. la nuova foto si apre dal suo pallino
 }
 
 /* ---------- dettaglio: il pallino diventa metà pagina, accanto il modello 3D ---------- */
@@ -923,6 +1030,10 @@ function riempi(p) {
   grande.src = CARTELLA_IMG + encodeURIComponent(p.filename);
   $('#detTitolo').innerHTML = `<span class="sottolineato">${esc(p.subject)}</span>`;
   $('#detMeta').innerHTML = `${esc(p.category)}<small>${esc(p.id)}</small>`;
+  const lista = compagni(p), pos = lista.indexOf(p) + 1;
+  $('#detConta').style.setProperty('--c', p.c);
+  $('#detConta').innerHTML = `<i></i>${esc(p.category)} <b>${pos} / ${lista.length}</b>`;
+  $('#detPrec').hidden = $('#detSucc').hidden = lista.length < 2;
   const righe = [];
   if (p.notes) righe.push(`<p>${esc(p.notes)}</p>`);
   if (p.luogo) righe.push(`<p><b>Luogo</b> · ${esc(p.luogo)}</p>`);
@@ -943,7 +1054,7 @@ function riempi(p) {
 }
 
 function apri(p) {
-  if (!p) return;
+  if (!p || inViaggio) return;
   $('#etichetta').hidden = true; sopra = null;
   if (detAperto) {                           // già aperto: cambia foto con una dissolvenza
     selezionato = p; aggiornaStati();
@@ -965,25 +1076,36 @@ function apri(p) {
   avviaModello();
   setTimeout(() => $('#detChiudi').focus({ preventScroll:true }), 400);
 }
+function chiudiDettaglio(p, durata = 560) {   // la foto torna nel suo pallino (promessa: finisce a animazione conclusa)
+  return new Promise(fatto => {
+    if (!detAperto) { fatto(); return; }
+    det.classList.remove('aperto'); detFoto.classList.remove('pronta');
+    cancellaAnim();
+    const [da, a] = fotogrammi(p);
+    animDet = detFoto.animate([a, da], { duration:durata, easing:'cubic-bezier(.6,0,.3,1)', fill:'forwards' });
+    animDet.onfinish = () => { animDet.cancel(); animDet = null; det.hidden = true; detAperto = false; fatto(); };
+  });
+}
 function chiudi() {
-  if (!selezionato) return;
-  const p = selezionato;
-  const fine = () => {
-    det.hidden = true; detAperto = false; animDet = null;
-    selezionato = null; aggiornaStati();
+  if (!selezionato || inViaggio) return;
+  chiudiDettaglio(selezionato).then(() => {
+    selezionato = null; viaggio = null; aggiornaStati();
     if (modo3d) { meta3 = null; velYaw = 0; }    // riparte subito a girare e torna alla posizione base
-  };
-  if (!detAperto) { fine(); return; }
-  det.classList.remove('aperto'); detFoto.classList.remove('pronta');
-  cancellaAnim();
-  const [da, a] = fotogrammi(p);
-  animDet = detFoto.animate([a, da], { duration:560, easing:'cubic-bezier(.6,0,.3,1)', fill:'forwards' });
-  animDet.onfinish = () => { animDet.cancel(); fine(); };
+  });
 }
 function cancellaAnim() { if (animDet) { animDet.onfinish = null; animDet.cancel(); animDet = null; } }
 $('#detSimili').onclick = e => { const b = e.target.closest('button'); if (b) apri(perId.get(b.dataset.id)); };
 $('#detChiudi').onclick = chiudi;
-detFoto.onclick = () => { if (!animDet) apriFoto(); };
+$('#detPrec').onclick = () => naviga(-1);
+$('#detSucc').onclick = () => naviga(1);
+// sul telefono: scorrere col dito sulla foto per passare alla precedente/successiva
+let swipe = null, swipeFatto = false;
+detFoto.addEventListener('pointerdown', e => { swipe = { x:e.clientX, y:e.clientY }; swipeFatto = false; });
+detFoto.addEventListener('pointerup', e => {
+  if (!swipe) return; const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y; swipe = null;
+  if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) { swipeFatto = true; naviga(dx < 0 ? 1 : -1); }
+});
+detFoto.onclick = () => { if (!animDet && !swipeFatto) apriFoto(); swipeFatto = false; };
 function apriFoto() { if (!selezionato) return; $('#lbImg').src = CARTELLA_IMG + encodeURIComponent(selezionato.filename); $('#lightbox').hidden = false; }
 $('#lightbox').onclick = () => $('#lightbox').hidden = true;
 function formattaData(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${+m[3]}/${+m[2]}/${m[1]}` : d; }
@@ -1137,6 +1259,7 @@ $('#infoChiudi').onclick = () => apriInfo(false);
 
 addEventListener('keydown', e => {
   if (e.target.matches('input, textarea')) return;
+  if ((detAperto || inViaggio) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); naviga(e.key === 'ArrowLeft' ? -1 : 1); return; }
   if (e.key === 'Escape') { if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (selezionato) chiudi(); else apriInfo(false); }
   else if (e.key === '/') { e.preventDefault(); inp.focus(); }
   else if (e.key === '+' || e.key === '=') $('#zoomIn').click();

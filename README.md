@@ -40,6 +40,12 @@ Il modello gira da solo a 360°: si può trascinare, lanciare e ingrandire con l
 Sotto la foto ci sono i dati del database, le 6 immagini più simili e i link alla foto intera e al punto di scatto.
 Chiudendo, la foto torna a essere il pallino sulla mappa.
 
+Con le **frecce ‹ ›** sulla foto, i tasti **← →** o scorrendo col dito si passa alla foto precedente o successiva **della stessa categoria**. Il contatore in alto a sinistra mostra a che punto sei, es. «Lampione su palo 3 / 32».
+Il passaggio è animato:
+1. la foto torna nel suo pallino;
+2. sulla mappa restano accese solo le foto della categoria e una linea tratteggiata, con una testa luminosa, viaggia dalla foto di partenza a quella di arrivo, mentre la vista ruota (3D) o si sposta (2D) verso di essa;
+3. il pallino di arrivo si allarga nella nuova scheda.
+
 ## Comandi della pagina
 
 | Azione | 3D | 2D |
