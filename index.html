@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mappa t-SNE · Arredo urbano di Palermo</title>
+<!--
+  MAPPA t-SNE (stessa grafica della Mappa storica di Palermo)
+  Legge 05_mappa/tsne.json, prodotto da script/tsne.py (GitHub Actions, modello CLIP).
+  Immagini: 01_immagini/ (grandi) e miniature/ (punti della mappa).
+  Va aperta tramite GitHub Pages (o un server locale): con doppio clic (file://) il browser blocca la lettura dei dati.
+-->
+<style>
+  :root { --blu:#0b1224; --teal:#2a98a9; --teal2:#25aeb5; --chiaro:#e4f1f3; --scuro:#14262b;
+          --ft:Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif;
+          --img-zoom:url("data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGl2ZWxsb18xIiBkYXRhLW5hbWU9IkxpdmVsbG8gMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2aWV3Qm94PSIwIDAgMjkyLjk1IDEyNi4wOCI+CiAgPGRlZnM+CiAgICA8c3R5bGU+CiAgICAgIC5jbHMtMSB7CiAgICAgICAgZmlsbDogbm9uZTsKICAgICAgICBzdHJva2U6ICNmZmY7CiAgICAgICAgc3Ryb2tlLW1pdGVybGltaXQ6IDEwOwogICAgICAgIHN0cm9rZS13aWR0aDogM3B4OwogICAgICB9CgogICAgICAuY2xzLTIgewogICAgICAgIGZpbGw6ICMyYTk4YTk7CiAgICAgIH0KICAgIDwvc3R5bGU+CiAgPC9kZWZzPgogIDxwYXRoIGNsYXNzPSJjbHMtMiIgZD0iTTM0LjA5LDBoMTA2Ljk4djEyNi4wOEgzNC4wOUMxNS4yNSwxMjYuMDgsMCwxMTAuODMsMCw5MS45OXYtNTcuOTFDMCwxNS4yNSwxNS4yNSwwLDM0LjA5LDBaIi8+CiAgPHBhdGggY2xhc3M9ImNscy0yIiBkPSJNMjkyLjk1LDM0LjA5djU3LjkxYzAsMTguODQtMTUuMjUsMzQuMDktMzQuMDksMzQuMDloLTEwNi45OFYwaDEwNi45OGMxOC44NCwwLDM0LjA5LDE1LjI1LDM0LjA5LDM0LjA5WiIvPgogIDxsaW5lIGNsYXNzPSJjbHMtMSIgeDE9IjM3LjYiIHkxPSI2My4wNCIgeDI9IjEwMy40NiIgeTI9IjYzLjA0Ii8+CiAgPGc+CiAgICA8bGluZSBjbGFzcz0iY2xzLTEiIHgxPSIyMjIuNDIiIHkxPSIyNy44NCIgeDI9IjIyMi40MiIgeTI9Ijk4LjI0Ii8+CiAgICA8bGluZSBjbGFzcz0iY2xzLTEiIHgxPSIxODcuMjIiIHkxPSI2My4wNCIgeDI9IjI1Ny42MiIgeTI9IjYzLjA0Ii8+CiAgPC9nPgo8L3N2Zz4="); --zh:38px; --ctrl-r:calc(var(--zh) * 34.09 / 126.08); }
+  html, body { margin:0; height:100%; background:var(--blu); font-family:Arial, sans-serif; overflow:hidden; }
+
+  /* ===== PIANO DELLA MAPPA ===== */
+  #vista { position:absolute; inset:0; overflow:hidden; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+           background:radial-gradient(ellipse at 50% 42%, #13203d 0, var(--blu) 72%); }
+  #vista.trascina { cursor:grabbing; }
+  #vista::before { content:''; position:absolute; inset:0; pointer-events:none; opacity:.5;
+                   background-image:radial-gradient(rgba(42,152,169,.22) 1px, transparent 1.4px); background-size:var(--griglia, 40px) var(--griglia, 40px);
+                   background-position:var(--gx, 0) var(--gy, 0); }
+  #linee { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+  #linee line { stroke:#25aeb5; stroke-width:2; stroke-dasharray:5 6; stroke-linecap:round; opacity:.9; animation:linea .5s ease both; }
+  @keyframes linea { from { opacity:0; } to { opacity:.9; } }
+
+  /* punti: miniature rotonde con l'anello del colore della categoria (come i ping) */
+  .punto { position:absolute; left:0; top:0; width:0; height:0; will-change:transform; }
+  .punto .pt { position:absolute; left:calc(var(--s) / -2); top:calc(var(--s) / -2); width:var(--s); height:var(--s); box-sizing:border-box;
+               border-radius:50%; overflow:hidden; background:#1c2a47; cursor:pointer;
+               box-shadow:0 0 0 3px var(--c), 0 3px 9px rgba(0,0,0,.5);
+               transition:transform .34s cubic-bezier(.2,.8,.2,1), opacity .3s ease, box-shadow .25s ease, filter .3s ease; }
+  .punto img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; -webkit-user-drag:none; }
+  .punto:hover { z-index:20; }
+  .punto:hover .pt { transform:scale(1.85); box-shadow:0 0 0 2px #fff, 0 0 0 5px var(--c), 0 8px 22px rgba(0,0,0,.6); }
+  .punto.sel { z-index:30; }
+  .punto.sel .pt { transform:scale(2.1); box-shadow:0 0 0 2px #fff, 0 0 0 6px var(--c), 0 10px 26px rgba(0,0,0,.65); }
+  .punto.sel::before { content:''; position:absolute; left:-26px; top:-26px; width:52px; height:52px; box-sizing:border-box; border-radius:50%;
+                       border:3px solid #25aeb5; opacity:0; pointer-events:none; animation:pingOnda 1.5s ease-out 3; }
+  @keyframes pingOnda { 0% { transform:scale(.5); opacity:.9; } 100% { transform:scale(3); opacity:0; } }
+  .punto.vicino { z-index:25; }
+  .punto.vicino .pt { transform:scale(1.35); box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--c), 0 6px 16px rgba(0,0,0,.55); }
+  .punto.spento .pt { opacity:.13; filter:grayscale(.8); }
+  body.monocromo .punto { --c:#fff !important; }
+  #etichetta { position:absolute; z-index:1100; pointer-events:none; background:#fff; color:var(--scuro); font:600 12.5px/1.3 Arial, sans-serif; padding:6px 10px;
+               border-radius:9px; box-shadow:0 3px 10px rgba(0,0,0,.4); max-width:240px; transform:translate(-50%, calc(-100% - 10px)); }
+  #etichetta small { display:block; font-weight:400; color:#5b6f73; }
+  #etichetta[hidden] { display:none; }
+
+  /* ===== PULSANTI DI ZOOM (stessa immagine della mappa storica) ===== */
+  #zoom { position:absolute; top:10px; left:10px; z-index:1000; display:flex; width:calc(var(--zh) * 292.95 / 126.08); height:var(--zh); }
+  #zoom button { width:50%; height:100%; margin:0; padding:0; border:0; font-size:0; color:transparent; cursor:pointer; -webkit-tap-highlight-color:transparent;
+                 background:transparent var(--img-zoom) no-repeat; background-size:calc(var(--zh) * 292.95 / 126.08) var(--zh);
+                 filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); transition:transform .16s cubic-bezier(.3,.7,.3,1), filter .16s ease; }
+  #zoomOut { background-position:0 0 !important; }
+  #zoomIn  { background-position:100% 0 !important; }
+  #zoom button:hover, .ctrl:hover { filter:drop-shadow(0 2px 5px rgba(0,0,0,.5)) brightness(1.14); transform:translateY(-1px); }
+  #zoom button:active, .ctrl:active { filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)) brightness(.92); transform:scale(.93); transition-duration:.06s; }
+  #zoom button:focus-visible, .ctrl:focus-visible { outline:2px solid #fff; outline-offset:-3px; border-radius:10px; }
+
+  /* pulsanti quadrati turchesi (come GPS e lucchetto) */
+  .ctrl { position:absolute; top:10px; z-index:1000; display:grid; place-items:center; box-sizing:border-box; width:calc(var(--zh) * 141.07 / 126.08); height:var(--zh);
+          margin:0; padding:0; border:0; border-radius:var(--ctrl-r); background:#2a98a9; color:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent;
+          filter:drop-shadow(0 1px 3px rgba(0,0,0,.45)); transition:transform .16s cubic-bezier(.3,.7,.3,1), filter .16s ease, background-color .28s ease, color .28s ease; }
+  .ctrl svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+  .ctrl[aria-pressed="true"] { background:#fff; color:#2a98a9; }
+  #btnAdatta { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px); }
+  #btnColori { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + var(--zh) * 141.07 / 126.08 + 8px); }
+  .ctrl::after { content:attr(data-tip); position:absolute; top:calc(100% + 8px); left:50%; padding:5px 9px; border-radius:7px; background:#0b1224; color:#fff;
+                 font:600 12px Arial, sans-serif; white-space:nowrap; pointer-events:none; opacity:0; transform:translate(-50%, -4px);
+                 box-shadow:0 3px 10px rgba(0,0,0,.35); transition:opacity .18s ease, transform .22s cubic-bezier(.22,.84,.3,1); }
+  @media (hover:hover) { .ctrl:hover::after { opacity:1; transform:translate(-50%, 0); transition-delay:.45s; } }
+
+  /* ===== RICERCA (come la ricerca dei ping) ===== */
+  #ricerca { position:absolute; top:58px; left:10px; z-index:1600; width:min(260px, calc(100vw - 20px)); transition:width .32s cubic-bezier(.22,.84,.3,1); }
+  #ricerca.attiva { width:min(340px, calc(100vw - 20px)); }
+  .ric-campo { position:relative; display:flex; align-items:center; height:36px; background:#fff; border-radius:10px; box-shadow:0 1px 5px rgba(0,0,0,.4); transition:box-shadow .25s ease; }
+  #ricerca.attiva .ric-campo { box-shadow:0 0 0 2px #25aeb5, 0 3px 12px rgba(0,0,0,.35); }
+  .ric-lente { flex:none; width:16px; height:16px; margin-left:11px; color:#2a98a9; }
+  #ricInput { flex:1; min-width:0; height:100%; padding:0 6px 0 9px; border:0; outline:0; background:transparent; color:#111; font:600 14px Arial, sans-serif; }
+  #ricInput::placeholder { color:#7b878a; font-weight:400; }
+  .ric-pulisci { flex:none; width:26px; height:26px; margin-right:5px; padding:0; border:0; border-radius:50%; display:grid; place-items:center;
+                 background:#edf3f4; color:#55676b; cursor:pointer; opacity:0; transform:scale(.6); pointer-events:none; transition:opacity .2s ease, transform .25s ease, background .2s ease, color .2s ease; }
+  .ric-pulisci svg { width:12px; height:12px; }
+  #ricerca.piena .ric-pulisci { opacity:1; transform:none; pointer-events:auto; }
+  .ric-pulisci:hover { background:#2a98a9; color:#fff; }
+  .ric-lista { list-style:none; margin:6px 0 0; padding:4px; background:#fff; border-radius:12px; box-shadow:0 6px 22px rgba(0,0,0,.38);
+               max-height:min(304px, calc(100vh - 170px)); overflow-y:auto; overscroll-behavior:contain;
+               visibility:hidden; opacity:0; transform:translateY(-8px) scale(.97); transition:opacity .22s ease, transform .3s cubic-bezier(.22,.84,.3,1), visibility 0s linear .3s; }
+  #ricerca.aperta .ric-lista { visibility:visible; opacity:1; transform:none; transition-delay:0s; }
+  .ric-lista li { display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:8px; cursor:pointer; font-size:14px; color:#14262b; transition:background .15s ease; }
+  .ric-lista li.att { background:#e6f4f5; }
+  .ric-lista li img { width:30px; height:30px; border-radius:50%; object-fit:cover; flex:none; box-shadow:0 0 0 2px var(--c); }
+  .ric-nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+  .ric-nome small { display:block; font-weight:400; font-size:11.5px; color:#5b6f73; overflow:hidden; text-overflow:ellipsis; }
+  .ric-nome mark { background:rgba(37,174,181,.25); color:inherit; border-radius:3px; padding:0 1px; }
+  .ric-lista li.vuoto { cursor:default; color:#64757a; font-size:13px; font-style:italic; justify-content:center; padding:12px 10px; }
+
+  /* ===== TITOLO (come il riquadro dell'anno) E CATEGORIE ===== */
+  #titolo { position:absolute; top:20px; right:20px; z-index:1000; background:#fff; color:#000; font:400 40px/1 var(--ft); padding:8px 18px 9px; border-radius:12px;
+            box-shadow:0 1px 5px rgba(0,0,0,.4); }
+  #titolo small { display:block; margin-top:3px; font:400 13px/1.1 var(--ft); color:#2a98a9; letter-spacing:.04em; }
+  #titolo .prova { display:inline-block; margin-left:8px; padding:2px 7px 3px; border-radius:6px; background:#fbeceb; color:#c8493f; font:400 12px var(--ft); vertical-align:3px; }
+  #legenda { position:absolute; top:118px; right:20px; z-index:1000; width:236px; max-height:calc(100vh - 150px); box-sizing:border-box; display:flex; flex-direction:column;
+             background:#fff; border-radius:14px; padding:10px 0 8px; box-shadow:0 1px 5px rgba(0,0,0,.4); }
+  .leg-testa { display:flex; align-items:center; justify-content:space-between; padding:0 12px 6px 14px; }
+  .leg-testa h2 { margin:0; font:400 21px var(--ft); color:#14262b; }
+  #legTutte { border:0; background:#e4f1f3; color:#2a98a9; font:400 13px var(--ft); padding:4px 9px; border-radius:7px; cursor:pointer; transition:background .2s ease, color .2s ease; }
+  #legTutte:hover { background:#2a98a9; color:#fff; }
+  #legApri { display:none; }
+  #voci { overflow-y:auto; padding:0 6px; scrollbar-width:thin; }
+  #voci button { display:flex; align-items:center; gap:9px; width:100%; border:0; background:none; padding:6px 8px; border-radius:8px; cursor:pointer; text-align:left;
+                 font:600 13px Arial, sans-serif; color:#14262b; transition:background .15s ease, opacity .2s ease; }
+  #voci button:hover { background:#e6f4f5; }
+  #voci button.spento { opacity:.38; }
+  #voci i { flex:none; width:12px; height:12px; border-radius:50%; background:var(--c); box-shadow:0 0 0 1px rgba(0,0,0,.15); }
+  body.monocromo #voci i { background:#c9d6d9; }
+  #voci span { flex:1; min-width:0; }
+  #voci b { font-weight:400; font-size:12px; color:#7a8e93; }
+
+  /* ===== SCHEDA (bottom sheet come la scheda dei ping, epoca 2026) ===== */
+  #velo { position:fixed; inset:0; z-index:1790; background:rgba(11,18,36,.38); opacity:0; pointer-events:none; transition:opacity .35s ease; }
+  #velo.attivo { opacity:1; pointer-events:auto; }
+  .scheda { --cornice:#25aeb5; --corpo:#7ac1c1; --corpo-rgb:122,193,193; --acc-scuro:#2a98a9; --bordo:7px;
+            position:fixed; bottom:0; left:0; right:0; margin:0 auto; z-index:1800; width:min(100%, 520px); max-height:88vh; height:88vh;
+            box-sizing:border-box; padding:var(--bordo) var(--bordo) 0; background:var(--cornice); border-radius:46px 46px 0 0; box-shadow:0 -8px 36px rgba(0,35,45,.38);
+            transform:translate3d(0, 110%, 0); transition:transform .56s cubic-bezier(.22,.84,.3,1); outline:none; }
+  .scheda.su { transform:none; }
+  .sch-card { position:relative; height:100%; overflow:hidden; background:var(--corpo); border-radius:calc(46px - var(--bordo)) calc(46px - var(--bordo)) 0 0; }
+  .sch-scorri { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.65) transparent; }
+  .sch-chiudi { position:absolute; top:14px; right:14px; z-index:7; width:42px; height:42px; padding:0; border:0; border-radius:50%; display:grid; place-items:center;
+                background:rgba(255,255,255,.95); color:var(--acc-scuro); cursor:pointer; box-shadow:0 2px 10px rgba(0,40,50,.38);
+                transition:background .24s ease, color .24s ease, transform .24s cubic-bezier(.3,.7,.3,1); }
+  .sch-chiudi svg { width:18px; height:18px; transition:transform .36s cubic-bezier(.3,.7,.3,1); }
+  .sch-chiudi:hover { background:var(--acc-scuro); color:#fff; transform:scale(1.08); }
+  .sch-chiudi:hover svg { transform:rotate(90deg); }
+  .sch-hero { position:relative; height:min(380px, 46vh); background:#25aeb5; overflow:hidden; cursor:zoom-in; }
+  .sch-hero img { width:100%; height:100%; object-fit:cover; display:block; }
+  .scheda.entra .sch-hero img { animation:schImg 1s cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes schImg { from { transform:scale(1.1); opacity:.35; } to { transform:none; opacity:1; } }
+  .sch-dissolv { position:absolute; left:0; right:0; bottom:0; height:130px; pointer-events:none;
+                 background:linear-gradient(to bottom, rgba(var(--corpo-rgb),0) 0%, rgba(var(--corpo-rgb),.31) 11%, rgba(var(--corpo-rgb),.56) 20%,
+                   rgba(var(--corpo-rgb),.75) 30%, rgba(var(--corpo-rgb),.89) 38%, rgba(var(--corpo-rgb),.97) 46%, rgb(var(--corpo-rgb)) 52%); }
+  .sch-testi { position:relative; z-index:2; margin-top:-72px; padding:0 clamp(18px, 6vw, 32px) calc(34px + env(safe-area-inset-bottom)); color:#fff; }
+  .sch-intest { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:8px 14px; }
+  .sch-titolo { flex:1 1 0; min-width:min-content; max-width:100%; margin:0; font:400 clamp(22px, 6.4vw, 30px)/1.05 var(--ft); text-transform:uppercase; letter-spacing:.01em;
+                overflow-wrap:break-word; text-shadow:0 1px 8px rgba(0,60,70,.28); }
+  .sch-titolo .sottolineato { display:inline; padding-right:.6em; border-bottom:2px solid #fff; }
+  .sch-meta { flex:0 1 auto; max-width:42%; margin-left:auto; text-align:right; font:400 clamp(16px, 4.6vw, 20px)/1.14 var(--ft); padding-bottom:3px; text-shadow:0 1px 6px rgba(0,60,70,.28); }
+  .sch-meta small { display:block; font-size:.78em; opacity:.95; }
+  .sch-desc { margin:22px 0 0 clamp(8px, 12%, 60px); padding-left:14px; border-left:2px solid #fff; font:400 15px/1.45 'Times New Roman', Times, serif;
+              text-shadow:0 1px 2px rgba(0,70,80,.3); }
+  .sch-desc p { margin:0 0 6px; }
+  .sch-desc b { font:400 15px var(--ft); letter-spacing:.03em; }
+  .sch-sez { margin:24px 0 0 clamp(8px, 12%, 60px); font:400 19px var(--ft); letter-spacing:.02em; }
+  .sch-sez small { font:400 12px Arial, sans-serif; opacity:.9; margin-left:6px; }
+  .sch-simili { display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; margin:10px 0 0 clamp(8px, 12%, 60px); }
+  .sch-simili button { position:relative; padding:0; border:0; background:none; cursor:pointer; aspect-ratio:1; border-radius:50%; }
+  .sch-simili img { width:100%; height:100%; object-fit:cover; border-radius:50%; display:block; box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--c); transition:transform .25s cubic-bezier(.3,.7,.3,1); }
+  .sch-simili button:hover img { transform:scale(1.12); }
+  .sch-simili span { position:absolute; left:50%; bottom:-6px; transform:translateX(-50%); padding:1px 5px; border-radius:6px; background:#fff; color:#2a98a9; font:700 10px Arial, sans-serif; }
+  .sch-azioni { display:flex; flex-wrap:wrap; gap:10px; margin:28px 0 0 clamp(8px, 12%, 60px); }
+  .sch-azioni button, .sch-azioni a { font:600 13px Arial, sans-serif; padding:9px 18px; border-radius:999px; border:2px solid rgba(255,255,255,.92); background:transparent; color:#fff;
+                       cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; gap:7px; transition:background .22s ease, color .22s ease, transform .15s ease; }
+  .sch-azioni button:hover, .sch-azioni a:hover { background:#fff; color:var(--acc-scuro); }
+  .sch-azioni .pieno { background:#fff; color:var(--acc-scuro); box-shadow:0 2px 8px rgba(0,35,45,.18); }
+  .sch-azioni svg { width:15px; height:15px; fill:currentColor; }
+
+  #lightbox { position:fixed; inset:0; z-index:3000; background:rgba(0,0,0,.88); display:flex; align-items:center; justify-content:center; }
+  #lightbox[hidden] { display:none; }
+  #lbImg { max-width:90%; max-height:90%; border-radius:6px; }
+  #lbChiudi { position:absolute; top:14px; right:14px; background:rgba(255,255,255,.15); color:#fff; border:0; border-radius:50%; width:44px; height:44px; font-size:22px; cursor:pointer; }
+
+  /* ===== LOGO E INFORMAZIONI (come nella mappa storica) ===== */
+  #btnInfo { --lw:116px; position:absolute; left:12px; bottom:12px; z-index:1650; display:block; width:var(--lw); margin:0; padding:0; border:0; background:none;
+             cursor:pointer; -webkit-tap-highlight-color:transparent; perspective:500px; border-radius:10px; }
+  #btnInfo .logo { display:block; width:100%; height:auto; overflow:visible; transform-origin:50% 100%; filter:drop-shadow(0 2px 4px rgba(0,0,0,.45));
+                   animation:logoApre .95s cubic-bezier(.2,.9,.25,1.15) .35s both; transition:transform .35s cubic-bezier(.3,1.4,.5,1), filter .3s ease; }
+  #btnInfo .logo-mappa { fill:#2a98a9; transition:fill .3s ease; }
+  #btnInfo .logo-lettere { fill:#fff; }
+  #btnInfo .logo-riflesso { transform:skewX(-18deg) translateX(-140px); transition:transform 0s; }
+  #btnInfo:hover .logo { transform:translateY(-4px) rotateX(10deg) scale(1.05); filter:drop-shadow(0 8px 10px rgba(0,0,0,.42)); }
+  #btnInfo:hover .logo-mappa, #btnInfo[aria-expanded="true"] .logo-mappa { fill:#25aeb5; }
+  #btnInfo:hover .logo-riflesso { transform:skewX(-18deg) translateX(560px); transition:transform .8s cubic-bezier(.3,.1,.3,1); }
+  #btnInfo:focus-visible { outline:2px solid #fff; outline-offset:4px; }
+  @keyframes logoApre { 0% { opacity:0; transform:rotateY(-80deg) scaleX(.35); } 55% { opacity:1; } 100% { opacity:1; transform:none; } }
+  #hint { position:absolute; left:calc(12px + 116px + 14px); bottom:24px; z-index:1000; color:#fff; font-size:13px; text-shadow:0 0 4px #000; pointer-events:none; }
+
+  #info { position:absolute; left:12px; bottom:calc(12px + 116px * 212 / 350 + 12px); z-index:1660; width:min(320px, calc(100vw - 24px)); max-height:calc(100vh - 140px); overflow-y:auto;
+          box-sizing:border-box; padding:16px 16px 14px; background:#fff; color:#14262b; border-radius:16px; box-shadow:0 6px 22px rgba(0,0,0,.38);
+          transform-origin:58px calc(100% + 40px); transition:opacity .22s ease, transform .32s cubic-bezier(.22,.84,.3,1); }
+  #info[hidden] { display:none; }
+  #info.fuori { opacity:0; transform:translateY(10px) scale(.94); pointer-events:none; }
+  .info-testa { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .info-icona { flex:none; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#2a98a9; color:#fff; }
+  .info-icona svg { width:17px; height:17px; fill:currentColor; }
+  .info-testa h2 { flex:1; margin:0; font:400 22px var(--ft); letter-spacing:.02em; }
+  #infoChiudi { flex:none; width:30px; height:30px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:#edf3f4; color:#55676b; cursor:pointer; transition:background .2s ease, color .2s ease; }
+  #infoChiudi svg { width:12px; height:12px; }
+  #infoChiudi:hover { background:#2a98a9; color:#fff; }
+  .info-testo { margin:0 0 10px; font-size:13px; line-height:1.45; color:#3b4f54; }
+  .info-flusso { margin:0 0 10px; padding:8px 10px; border-radius:10px; background:#e4f1f3; font:400 13px/1.35 var(--ft); color:#2a98a9; letter-spacing:.02em; }
+  .info-lista { list-style:none; margin:0 0 10px; padding:4px; display:grid; gap:4px; background:#e4f1f3; border-radius:12px; box-shadow:inset 0 0 0 1px rgba(42,152,169,.16); }
+  .info-lista li { padding:7px 10px; border-radius:9px; background:#fff; font-size:13px; }
+  .info-lista li b { display:block; font-size:11px; font-weight:400; color:#5b6f73; }
+  .info-mail { display:inline-block; margin-top:2px; font-size:13px; color:#2a98a9; text-decoration:none; word-break:break-all; }
+  .info-avviso { margin:0 0 10px; padding:8px 10px; border-radius:10px; background:#fbeceb; color:#8f2a22; font-size:12.5px; line-height:1.4; }
+  .info-avviso[hidden] { display:none; }
+
+  #stato { position:absolute; left:50%; top:50%; z-index:900; transform:translate(-50%, -50%); color:#fff; font:400 22px var(--ft); letter-spacing:.03em; text-align:center; max-width:80vw; }
+  #stato small { display:block; margin-top:8px; font:400 13px/1.4 Arial, sans-serif; color:#9fb3b8; }
+  #stato[hidden] { display:none; }
+
+  @media (max-width:639px) {
+    #titolo { top:10px; right:10px; font-size:24px; padding:6px 10px 6px; border-radius:10px; }
+    #titolo small { font-size:10px; }
+    #titolo .prova { margin-left:5px; font-size:10px; vertical-align:2px; }
+    #ricerca { top:66px; width:calc(100vw - 20px); }
+    #ricerca.attiva { width:calc(100vw - 20px); }
+    #legenda { top:auto; bottom:12px; right:10px; width:200px; max-height:46vh; }
+    #legenda:not(.aperta) #voci, #legenda:not(.aperta) #legTutte { display:none; }
+    #legenda:not(.aperta) { padding-bottom:4px; }
+    #legApri { display:block; border:0; background:none; color:#2a98a9; font:400 13px var(--ft); cursor:pointer; padding:2px 4px; }
+    #btnInfo { --lw:96px; }
+    #hint { display:none; }
+    #info { bottom:calc(12px + 96px * 212 / 350 + 12px); }
+  }
+  @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.01s !important; transition-duration:.01s !important; } }
+</style>
+</head>
+<body>
+
+<div id="vista"><svg id="linee" aria-hidden="true"></svg><div id="punti"></div></div>
+<div id="etichetta" hidden></div>
+<div id="stato">Caricamento della mappa…</div>
+
+<div id="zoom" role="group" aria-label="Zoom"><button id="zoomOut" type="button" aria-label="Riduci">−</button><button id="zoomIn" type="button" aria-label="Ingrandisci">+</button></div>
+<button id="btnAdatta" class="ctrl" type="button" aria-label="Mostra tutta la mappa" data-tip="Mostra tutto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
+<button id="btnColori" class="ctrl" type="button" aria-pressed="true" aria-label="Colori delle categorie" data-tip="Colori delle categorie"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3.6"/><circle cx="16" cy="9" r="3.6"/><circle cx="12" cy="15.5" r="3.6"/></svg></button>
+
+<div id="ricerca" role="search">
+  <div class="ric-campo">
+    <svg class="ric-lente" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.4 4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    <input id="ricInput" type="text" placeholder="Cerca un'immagine..." aria-label="Cerca un'immagine" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ricLista" autocomplete="off" spellcheck="false">
+    <button class="ric-pulisci" id="ricPulisci" type="button" aria-label="Cancella la ricerca"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <ul class="ric-lista" id="ricLista" role="listbox"></ul>
+</div>
+
+<div id="titolo"><span id="titoloTesto">t-SNE</span><small id="titoloSotto">Arredo urbano · Palermo</small></div>
+<section id="legenda" aria-label="Categorie">
+  <div class="leg-testa"><h2>Categorie</h2><button id="legTutte" type="button">Tutte</button><button id="legApri" type="button" aria-expanded="false">Mostra</button></div>
+  <div id="voci"></div>
+</section>
+
+<button id="btnInfo" type="button" aria-label="Informazioni sulla mappa t-SNE" aria-expanded="false" aria-controls="info" title="Informazioni"><svg class="logo" viewBox="246 192 350 212" aria-hidden="true"><defs><clipPath id="logoForma"><path d="M522.82,197.52c-33.94,6.86-67.93,13.71-101.87,20.55-33.94-6.84-67.93-13.69-101.87-20.55-22.42,7.33-44.82,14.68-67.23,22.03v178.21c24.98-9.2,49.95-18.39,74.93-27.57,31.39,7.86,62.78,15.7,94.17,23.55,31.39-7.86,62.78-15.7,94.17-23.55,24.98,9.18,49.95,18.37,74.93,27.57v-178.21c-22.4-7.35-44.81-14.7-67.23-22.03Z"/></clipPath><linearGradient id="logoRiflesso" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path class="logo-mappa" d="M522.82,197.52c-33.94,6.86-67.93,13.71-101.87,20.55-33.94-6.84-67.93-13.69-101.87-20.55-22.42,7.33-44.82,14.68-67.23,22.03v178.21c24.98-9.2,49.95-18.39,74.93-27.57,31.39,7.86,62.78,15.7,94.17,23.55,31.39-7.86,62.78-15.7,94.17-23.55,24.98,9.18,49.95,18.37,74.93,27.57v-178.21c-22.4-7.35-44.81-14.7-67.23-22.03Z"/><g clip-path="url(#logoForma)"><rect class="logo-riflesso" x="150" y="150" width="120" height="300" fill="url(#logoRiflesso)" transform="skewX(-18)"/></g><g class="logo-lettere"><path d="M292.34,219.26c2.75,51.5,5.51,103,8.27,154.5-5.9,2.17-8.86,3.25-14.76,5.42-.31-11.23-.47-16.84-.78-28.08-2.07.74-3.1,1.12-5.17,1.86-.35,11.48-.52,17.23-.87,28.72-5.97,2.19-8.96,3.29-14.93,5.49,2.45-53.68,4.91-107.36,7.36-161.04,8.35-2.75,12.52-4.12,20.87-6.86ZM284.69,323.26c-.91-21.84-1.57-43.7-2.2-65.55-1.05,22.43-2.13,44.86-2.77,67.31,1.99-.7,2.98-1.05,4.97-1.76Z"/><path d="M324.27,333.22c0,12.74,0,19.11,0,31.86-4.19,1.54-6.28,2.3-10.47,3.84,0-12.77,0-19.16,0-31.94,4.19-1.5,6.28-2.25,10.47-3.76Z"/><path d="M356.13,213.99c-.05,51.1-.1,102.21-.14,153.31-5.97-1.49-8.96-2.23-14.93-3.72.06-50.87.12-101.74.18-152.62,5.96,1.21,8.94,1.81,14.9,3.02Z"/><path d="M371.11,339.68c0,12.56-.01,18.84-.02,31.39-4.33-1.08-6.49-1.62-10.82-2.69.01-12.51.02-18.77.03-31.29,4.33,1.04,6.49,1.55,10.81,2.59Z"/><path d="M422.51,226.81c0,52.1,0,104.19,0,156.29-5.97,1.49-8.96-1.45-14.93-2.94,0-21.8,0-43.61.01-65.41-1.79-.41-2.68-.62-4.46-1.03,0,21.77-.01,43.55-.02,65.32-5.97-1.49-8.96-2.23-14.93-3.72l.08-154.82c5.96,1.21,8.94,1.81,14.9,3.02,0,18.54-.01,37.08-.02,55.62,1.78.39,2.68.59,4.46.98,0-18.56,0-37.13.01-55.69,5.96,1.21,8.94,3.59,14.89,2.38Z"/><path d="M450.41,344.56c0,12.64,0,18.95.01,31.59-4.33,1.08-6.49,1.62-10.82,2.69,0-12.68,0-19.01,0-31.69,4.33-1.04,6.49-1.55,10.81-2.59Z"/><path d="M501.28,210.84c.04,33.99.08,67.98.12,101.98.01,11.56-.12,19.72-.4,24.47-.28,4.75-1.11,9.76-2.5,15.04-1.39,5.28-3.22,9.48-5.5,12.6-2.28,3.12-4.97,5.07-8.06,5.84-3.43.86-6.46.1-9.08-2.29-2.63-2.39-4.59-5.86-5.9-10.43-1.3-4.57-2.11-9.57-2.32-14.91-.43-11.3-.38-22.77-.38-34.15-.02-30.41-.04-60.82-.06-91.23,5.96-1.21,8.94-1.81,14.9-3.02.03,38.36.07,76.73.1,115.09,0,6.7.15,10.95.42,12.75.27,1.8.82,2.6,1.65,2.4.94-.23,1.55-1.4,1.82-3.52.27-2.11.4-6.99.39-14.63-.04-37.65-.07-75.3-.11-112.95,5.96-1.21,8.94-1.81,14.9-3.02Z"/><path d="M516.1,332.67c0,12.74,0,19.11,0,31.84-4.19-1.54-6.23-3.18-10.56-2.1-.02-12.42-.02-18.64-.04-31.06,4.32-1.04,6.41-.18,10.6,1.32Z"/><path d="M563.24,271.6c-5.36-1.83-8.05-2.74-13.41-4.57,0-4.67,0-7.01,0-11.68,0-5.45-.17-8.98-.51-10.58-.34-1.61-.91-2.54-1.71-2.81-.87-.29-1.53.49-1.97,2.36-.45,1.86-.67,4.83-.67,8.92,0,5.25.26,9.3.75,12.12.49,2.81,1.84,6.5,4.08,11.02,6.43,13.03,10.53,23.38,12.14,30.89,2.42,11.23,2.39,23.2,2.5,34.57.11,11.15-.46,19.4-1.39,24.4-.93,5-2.72,8.82-5.37,11.45-2.65,2.63-5.74,3.3-9.26,2-3.87-1.42-7.17-4.71-9.9-9.85-2.73-5.14-4.52-11.06-5.37-17.76-.85-6.7-1.27-15.93-1.27-27.68,0-4.11,0-6.16,0-10.27,5.37,1.89,8.05,2.84,13.41,4.74,0,7.66,0,11.49,0,19.15,0,5.9.19,9.76.56,11.58.38,1.82,1.05,2.9,2.01,3.25.96.35,1.67-.46,2.14-2.44s.7-5.07.7-9.28c0-9.28-.44-15.52-1.34-18.68-.9-3.17-3.18-8.75-6.76-16.67-3.6-7.98-5.97-13.7-7.13-17.14-1.17-3.44-2.13-7.98-2.9-13.6-.77-5.62-1.15-12.6-1.15-20.93,0-12.01.55-20.61,1.63-25.81,1.09-5.19,2.84-8.96,5.27-11.3,2.42-2.34,5.35-2.95,8.78-1.83,3.75,1.23,6.95,4,9.59,8.31,2.64,4.31,4.39,9.24,5.25,14.76.86,5.52,1.29,14.57,1.28,27.13,0,2.5,0,3.75,0,6.25Z"/><path d="M577.78,354.84v32.33c-4.19-1.54-6.28-2.31-10.47-3.85,0-12.9,0-19.35,0-32.25,4.19,1.51,6.28,2.26,10.46,3.76Z"/></g></svg></button>
+<section id="info" hidden role="dialog" aria-labelledby="infoTitolo">
+  <div class="info-testa">
+    <span class="info-icona" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.2a8.8 8.8 0 1 0 0 17.6 8.8 8.8 0 0 0 0-17.6zm1 13.3h-2v-6h2v6zm-1-8a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4z"/></svg></span>
+    <h2 id="infoTitolo">Mappa t-SNE</h2>
+    <button id="infoChiudi" type="button" aria-label="Chiudi"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <p class="info-avviso" id="infoAvviso" hidden></p>
+  <p class="info-testo">Ogni foto dell'archivio è un punto. Un modello trasforma ogni immagine in un vettore di numeri (embedding); il t-SNE dispone i vettori su un piano tenendo vicine le immagini che si somigliano. I gruppi sono ipotesi da verificare tornando alle foto, non una classificazione.</p>
+  <p class="info-flusso">Immagini → embedding → t-SNE → mappa → interpretazione</p>
+  <ul class="info-lista" id="infoDati"></ul>
+  <ul class="info-lista">
+    <li><span>Francesco Paolo Vitale</span><br><a class="info-mail" href="mailto:fra.vitale@gmail.com">fra.vitale@gmail.com</a></li>
+    <li><span>Riccardo Mulinelli</span><br><a class="info-mail" href="mailto:rickymulinelli@gmail.com">rickymulinelli@gmail.com</a></li>
+  </ul>
+</section>
+<div id="hint">Trascina per spostarti · rotella o + − per lo zoom · clic su una foto per la scheda</div>
+
+<div id="velo"></div>
+<section id="scheda" class="scheda" role="dialog" aria-modal="false" aria-labelledby="schTitolo" tabindex="-1" aria-hidden="true">
+  <div class="sch-card">
+    <button class="sch-chiudi" id="schChiudi" type="button" aria-label="Chiudi scheda"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+    <div class="sch-scorri" id="schScorri">
+      <div class="sch-hero" id="schHero"><img id="schImg" alt=""><div class="sch-dissolv"></div></div>
+      <div class="sch-testi">
+        <div class="sch-intest"><h2 class="sch-titolo" id="schTitolo"></h2><div class="sch-meta" id="schMeta"></div></div>
+        <div class="sch-desc" id="schDesc"></div>
+        <div class="sch-sez">Immagini più simili<small>somiglianza calcolata sugli embedding</small></div>
+        <div class="sch-simili" id="schSimili"></div>
+        <div class="sch-azioni" id="schAzioni"></div>
+      </div>
+    </div>
+  </div>
+</section>
+<div id="lightbox" hidden><img id="lbImg" alt=""><button id="lbChiudi" type="button" aria-label="Chiudi">✕</button></div>
+
+<script>
+'use strict';
+const DATI = '05_mappa/tsne.json';
+const CARTELLA_IMG = '01_immagini/';
+const CARTELLA_MINI = 'miniature/';
+const MONDO = 1000;              // lato del piano (unità interne)
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+
+// colori delle categorie: famiglia turchese della mappa + accenti caldi per i manufatti a terra
+const COLORI = {
+  'Lampione su palo':'#25aeb5', 'Lampione a palo alto con braccio':'#5fd0d8', 'Lampione a mensola':'#a6eaf0', 'Basamento di lampione':'#3c86d9',
+  'Candelabro in ghisa':'#8f80f2', 'Chiusino':'#e0a458', 'Caditoia / scolo':'#cf7d3a', 'Grata di finestra':'#e86f6f', 'Cancellata / recinzione':'#d9568f',
+  'Griglia di protezione':'#b46ddb', 'Fontanella':'#6fcf7f', 'Chiosco':'#f2c94c', 'Targa stradale':'#f4f1e6', 'Dissuasore':'#9aa9ad'
+};
+function colore(cat) {
+  if (COLORI[cat]) return COLORI[cat];
+  let h = 0; for (const ch of cat) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 65% 62%)`;
+}
+
+let punti = [], perId = new Map(), meta = {};
+let vista = { s:1, x:0, y:0 };            // schermo = mondo * s + (x, y)
+let selezionato = null, filtro = new Set();
+const elVista = $('#vista'), elPunti = $('#punti'), elLinee = $('#linee');
+
+/* ---------- caricamento ---------- */
+fetch(DATI, { cache:'no-cache' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(avvia).catch(err => {
+  $('#stato').innerHTML = 'Mappa non disponibile<small>' + (location.protocol === 'file:'
+    ? 'Apri la pagina tramite GitHub Pages: aperta con doppio clic il browser blocca la lettura dei dati.'
+    : 'Non trovo ' + DATI + '. Controlla che GitHub Actions abbia finito il calcolo.') + '</small>';
+});
+
+function avvia(d) {
+  meta = d;
+  punti = d.punti.map((p, i) => ({ ...p, i, mx:+p.x * MONDO, my:(1 - +p.y) * MONDO, c:colore(p.category) }));
+  punti.forEach(p => perId.set(p.id, p));
+  const frag = document.createDocumentFragment();
+  for (const p of punti) {
+    const el = document.createElement('div');
+    el.className = 'punto'; el.style.setProperty('--c', p.c);
+    el.innerHTML = `<div class="pt" role="button" tabindex="0" aria-label="${esc(p.id + ' · ' + p.subject)}"><img loading="lazy" alt="" src="${CARTELLA_MINI + encodeURIComponent(p.filename)}"></div>`;
+    el.firstChild.addEventListener('click', e => { e.stopPropagation(); if (!trascinato) apri(p); });
+    el.firstChild.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apri(p); } });
+    el.firstChild.addEventListener('pointerenter', () => mostraEtichetta(p));
+    el.firstChild.addEventListener('pointerleave', () => $('#etichetta').hidden = true);
+    p.el = el; frag.appendChild(el);
+  }
+  elPunti.appendChild(frag);
+  $('#stato').hidden = true;
+  costruisciLegenda(); costruisciInfo();
+  adatta(false);
+}
+
+/* ---------- disegno ---------- */
+function lato() { return Math.max(26, Math.min(120, 30 * Math.pow(vista.s / vista.s0, .62))); }
+function disegna() {
+  const s = lato();
+  elVista.style.setProperty('--s', s + 'px');
+  for (const p of punti) p.el.style.transform = `translate3d(${p.mx * vista.s + vista.x}px, ${p.my * vista.s + vista.y}px, 0)`;
+  const g = 40 * vista.s / vista.s0; elVista.style.setProperty('--griglia', g + 'px');
+  elVista.style.setProperty('--gx', vista.x + 'px'); elVista.style.setProperty('--gy', vista.y + 'px');
+  disegnaLinee();
+}
+let rafAttivo = false;
+function ridisegna() { if (!rafAttivo) { rafAttivo = true; requestAnimationFrame(() => { rafAttivo = false; disegna(); }); } }
+
+function disegnaLinee() {
+  if (!selezionato) { elLinee.innerHTML = ''; return; }
+  const a = schermo(selezionato);
+  elLinee.innerHTML = selezionato.vicini.map(id => perId.get(id)).filter(Boolean)
+    .map(v => { const b = schermo(v); return `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`; }).join('');
+}
+const schermo = p => ({ x:p.mx * vista.s + vista.x, y:p.my * vista.s + vista.y });
+
+/* ---------- zoom e spostamento ---------- */
+function adatta(anima = true) {
+  const W = innerWidth, H = innerHeight, marg = W < 640 ? 70 : 120;
+  const xs = punti.map(p => p.mx), ys = punti.map(p => p.my);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = Math.min((W - marg * 2) / (x1 - x0 || 1), (H - marg * 2) / (y1 - y0 || 1));
+  if (!vista.s0) vista.s0 = s;
+  vaiA({ s, x:W / 2 - (x0 + x1) / 2 * s, y:H / 2 - (y0 + y1) / 2 * s }, anima);
+}
+let animazione = null;
+function vaiA(obj, anima = true) {
+  cancelAnimationFrame(animazione);
+  if (!anima || matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(vista, obj); disegna(); return; }
+  const da = { ...vista }, t0 = performance.now(), dur = 650;
+  const passo = t => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    // interpolazione in scala logaritmica: lo zoom sembra uniforme
+    const s = Math.exp(Math.log(da.s) + (Math.log(obj.s) - Math.log(da.s)) * e);
+    const cxDa = (innerWidth / 2 - da.x) / da.s, cyDa = (innerHeight / 2 - da.y) / da.s;
+    const cxA = (innerWidth / 2 - obj.x) / obj.s, cyA = (innerHeight / 2 - obj.y) / obj.s;
+    const cx = cxDa + (cxA - cxDa) * e, cy = cyDa + (cyA - cyDa) * e;
+    vista.s = s; vista.x = innerWidth / 2 - cx * s; vista.y = innerHeight / 2 - cy * s;
+    disegna();
+    if (k < 1) animazione = requestAnimationFrame(passo);
+  };
+  animazione = requestAnimationFrame(passo);
+}
+function zoomIn(fattore, cx = innerWidth / 2, cy = innerHeight / 2, anima = false) {
+  const s = Math.max(vista.s0 * .5, Math.min(vista.s0 * 14, vista.s * fattore));
+  const k = s / vista.s;
+  const obj = { s, x:cx - (cx - vista.x) * k, y:cy - (cy - vista.y) * k };
+  if (anima) vaiA(obj); else { cancelAnimationFrame(animazione); Object.assign(vista, obj); ridisegna(); }
+}
+function centraSu(p, s = Math.max(vista.s, vista.s0 * 3)) {
+  // con la scheda aperta il punto va nella parte alta dello schermo
+  const aperta = $('#scheda').classList.contains('su'), largo = innerWidth >= 900;
+  const cx = aperta && largo ? (innerWidth - Math.min(innerWidth, 520)) / 4 : innerWidth / 2;
+  const cy = aperta && !largo ? innerHeight * .06 : innerHeight / 2;
+  vaiA({ s, x:cx - p.mx * s, y:cy - p.my * s });
+}
+
+elVista.addEventListener('wheel', e => { e.preventDefault(); zoomIn(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); }, { passive:false });
+const puntatori = new Map(); let trascinato = false, inizio = null;
+elVista.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  puntatori.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  trascinato = false; inizio = { x:e.clientX, y:e.clientY, vx:vista.x, vy:vista.y, d:distanza(), s:vista.s, c:centro() };
+  cancelAnimationFrame(animazione);
+});
+elVista.addEventListener('pointermove', e => {
+  if (!puntatori.has(e.pointerId)) return;
+  puntatori.set(e.pointerId, { x:e.clientX, y:e.clientY });
+  if (puntatori.size === 1) {
+    const dx = e.clientX - inizio.x, dy = e.clientY - inizio.y;
+    if (!trascinato && Math.hypot(dx, dy) > 4) { trascinato = true; try { elVista.setPointerCapture(e.pointerId); } catch (_) {} elVista.classList.add('trascina'); $('#etichetta').hidden = true; }
+    if (trascinato) { vista.x = inizio.vx + dx; vista.y = inizio.vy + dy; ridisegna(); }
+  } else if (puntatori.size === 2) {
+    trascinato = true;
+    const c = centro(), k = distanza() / inizio.d;
+    const s = Math.max(vista.s0 * .5, Math.min(vista.s0 * 14, inizio.s * k)), kk = s / inizio.s;
+    vista.s = s; vista.x = c.x - (inizio.c.x - inizio.vx) * kk; vista.y = c.y - (inizio.c.y - inizio.vy) * kk; ridisegna();
+  }
+});
+const fine = e => {
+  puntatori.delete(e.pointerId); elVista.classList.remove('trascina');
+  if (puntatori.size === 1) { const [q] = puntatori.values(); inizio = { x:q.x, y:q.y, vx:vista.x, vy:vista.y, d:1, s:vista.s, c:q }; }
+  setTimeout(() => { if (!puntatori.size) trascinato = false; }, 0);
+};
+elVista.addEventListener('pointerup', fine); elVista.addEventListener('pointercancel', fine);
+elVista.addEventListener('click', e => { if (!trascinato && (e.target === elVista || e.target === elPunti || e.target === elLinee)) chiudi(); });
+elVista.addEventListener('dblclick', e => { if (e.target.closest('.punto')) return; zoomIn(2, e.clientX, e.clientY, true); });
+function distanza() { const [a, b] = [...puntatori.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 1; }
+function centro() { const v = [...puntatori.values()]; return { x:v.reduce((s, q) => s + q.x, 0) / v.length, y:v.reduce((s, q) => s + q.y, 0) / v.length }; }
+$('#zoomIn').onclick = () => zoomIn(1.6, undefined, undefined, true);
+$('#zoomOut').onclick = () => zoomIn(1 / 1.6, undefined, undefined, true);
+$('#btnAdatta').onclick = () => { chiudi(); adatta(); };
+$('#btnColori').onclick = function () { const on = this.getAttribute('aria-pressed') !== 'true'; this.setAttribute('aria-pressed', on); document.body.classList.toggle('monocromo', !on); };
+addEventListener('resize', () => { if (punti.length) ridisegna(); });
+
+function mostraEtichetta(p) {
+  if (trascinato) return;
+  const e = $('#etichetta'), q = schermo(p);
+  e.innerHTML = `${esc(p.subject)}<small>${esc(p.id)} · ${esc(p.category)}</small>`;
+  e.style.left = q.x + 'px'; e.style.top = (q.y - lato() * .95) + 'px'; e.hidden = false;
+}
+
+/* ---------- legenda e filtro ---------- */
+function costruisciLegenda() {
+  const conta = new Map();
+  punti.forEach(p => conta.set(p.category, (conta.get(p.category) || 0) + 1));
+  const cats = [...conta].sort((a, b) => b[1] - a[1]);
+  $('#voci').innerHTML = cats.map(([c, n]) => `<button type="button" data-cat="${esc(c)}" aria-pressed="true" style="--c:${colore(c)}"><i></i><span>${esc(c)}</span><b>${n}</b></button>`).join('');
+  $('#voci').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const c = b.dataset.cat;
+    // primo clic: mostra solo quella categoria; poi aggiunge o toglie
+    if (!filtro.size) filtro = new Set([c]); else if (filtro.has(c)) filtro.delete(c); else filtro.add(c);
+    if (filtro.size === conta.size) filtro.clear();
+    applicaFiltro();
+  };
+  $('#legTutte').onclick = () => { filtro.clear(); applicaFiltro(); };
+  $('#legApri').onclick = function () { const a = $('#legenda').classList.toggle('aperta'); this.textContent = a ? 'Chiudi' : 'Mostra'; this.setAttribute('aria-expanded', a); };
+}
+function applicaFiltro() {
+  document.querySelectorAll('#voci button').forEach(b => { const on = !filtro.size || filtro.has(b.dataset.cat); b.classList.toggle('spento', !on); b.setAttribute('aria-pressed', on); });
+  aggiornaStati();
+}
+function aggiornaStati() {
+  const vic = new Set(selezionato ? selezionato.vicini : []);
+  for (const p of punti) {
+    const fuori = filtro.size && !filtro.has(p.category);
+    p.el.classList.toggle('sel', p === selezionato);
+    p.el.classList.toggle('vicino', vic.has(p.id));
+    p.el.classList.toggle('spento', fuori && p !== selezionato && !vic.has(p.id));
+  }
+  disegnaLinee();
+}
+
+/* ---------- scheda ---------- */
+function apri(p) {
+  selezionato = p; aggiornaStati();
+  const sch = $('#scheda');
+  $('#schImg').src = CARTELLA_IMG + encodeURIComponent(p.filename); $('#schImg').alt = p.subject;
+  $('#schTitolo').innerHTML = `<span class="sottolineato">${esc(p.subject)}</span>`;
+  $('#schMeta').innerHTML = `${esc(p.category)}<small>${esc(p.id)}</small>`;
+  const righe = [];
+  if (p.notes) righe.push(`<p>${esc(p.notes)}</p>`);
+  if (p.luogo) righe.push(`<p><b>Luogo</b> · ${esc(p.luogo)}</p>`);
+  if (p.data) righe.push(`<p><b>Scatto</b> · ${esc(formattaData(p.data))}${p.ora ? ', ore ' + esc(p.ora.slice(0, 5)) : ''}</p>`);
+  righe.push(`<p><b>Fonte</b> · ${esc(p.source || 'non nota')}${p.author && p.author !== 'non noto' ? ' · ' + esc(p.author) : ''}</p>`);
+  righe.push(`<p><b>File</b> · ${esc(p.filename)}${p.file_originale ? ' (originale ' + esc(p.file_originale) + ')' : ''}</p>`);
+  $('#schDesc').innerHTML = righe.join('');
+  $('#schSimili').innerHTML = p.vicini.map((id, k) => {
+    const v = perId.get(id); if (!v) return '';
+    const perc = p.somiglianza ? Math.round(p.somiglianza[k] * 100) : null;
+    return `<button type="button" data-id="${esc(id)}" style="--c:${v.c}" title="${esc(v.id + ' · ' + v.subject)}"><img alt="${esc(v.subject)}" src="${CARTELLA_MINI + encodeURIComponent(v.filename)}">${perc !== null ? `<span>${perc}%</span>` : ''}</button>`;
+  }).join('');
+  const az = [`<button type="button" class="pieno" id="schFoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>Apri la foto</button>`];
+  if (p.lat && p.lon) az.push(`<a href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(p.lat)}&mlon=${encodeURIComponent(p.lon)}#map=19/${encodeURIComponent(p.lat)}/${encodeURIComponent(p.lon)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.9 6.5 12.5 6.5 12.5S18.5 13.9 18.5 9A6.5 6.5 0 0 0 12 2.5zm0 9a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>Dove è stata scattata</a>`);
+  $('#schAzioni').innerHTML = az.join('');
+  $('#schFoto').onclick = apriFoto;
+  $('#schScorri').scrollTop = 0;
+  sch.classList.remove('entra'); void sch.offsetWidth; sch.classList.add('entra');
+  sch.classList.add('su'); sch.setAttribute('aria-hidden', 'false'); $('#velo').classList.add('attivo');
+  centraSu(p);
+}
+function chiudi() {
+  if (!selezionato) return;
+  selezionato = null; aggiornaStati();
+  $('#scheda').classList.remove('su'); $('#scheda').setAttribute('aria-hidden', 'true'); $('#velo').classList.remove('attivo');
+}
+$('#schSimili').onclick = e => { const b = e.target.closest('button'); if (b) apri(perId.get(b.dataset.id)); };
+$('#schChiudi').onclick = chiudi; $('#velo').onclick = chiudi;
+$('#schHero').onclick = apriFoto;
+function apriFoto() { if (!selezionato) return; $('#lbImg').src = CARTELLA_IMG + encodeURIComponent(selezionato.filename); $('#lightbox').hidden = false; }
+$('#lightbox').onclick = () => $('#lightbox').hidden = true;
+function formattaData(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${+m[3]}/${+m[2]}/${m[1]}` : d; }
+
+/* ---------- ricerca ---------- */
+const ric = $('#ricerca'), inp = $('#ricInput'), lista = $('#ricLista');
+let risultati = [], attivo = -1;
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function cerca() {
+  const q = norm(inp.value.trim());
+  ric.classList.toggle('piena', !!inp.value);
+  if (!q) { lista.innerHTML = ''; ric.classList.remove('aperta'); inp.setAttribute('aria-expanded', 'false'); return; }
+  risultati = punti.filter(p => norm([p.id, p.subject, p.category, p.luogo, p.notes].join(' ')).includes(q)).slice(0, 40);
+  attivo = risultati.length ? 0 : -1;
+  const evid = s => { const t = esc(s), i = norm(s).indexOf(q); return i < 0 ? t : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
+  lista.innerHTML = risultati.length ? risultati.map((p, k) => `<li role="option" data-k="${k}" class="${k === attivo ? 'att' : ''}" style="--c:${p.c}"><img alt="" src="${CARTELLA_MINI + encodeURIComponent(p.filename)}"><span class="ric-nome">${evid(p.subject)}<small>${esc(p.id)} · ${esc(p.category)}</small></span></li>`).join('')
+    : '<li class="vuoto">Nessuna immagine trovata</li>';
+  ric.classList.add('aperta'); inp.setAttribute('aria-expanded', 'true');
+}
+inp.addEventListener('input', cerca);
+inp.addEventListener('focus', () => { ric.classList.add('attiva'); if (inp.value) cerca(); });
+inp.addEventListener('blur', () => setTimeout(() => { ric.classList.remove('attiva', 'aperta'); }, 150));
+inp.addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!risultati.length) return; attivo = (attivo + (e.key === 'ArrowDown' ? 1 : -1) + risultati.length) % risultati.length;
+    lista.querySelectorAll('li').forEach((li, k) => li.classList.toggle('att', k === attivo)); lista.children[attivo]?.scrollIntoView({ block:'nearest' }); }
+  else if (e.key === 'Enter' && attivo >= 0) { e.preventDefault(); scegli(risultati[attivo]); }
+  else if (e.key === 'Escape') { inp.value = ''; cerca(); inp.blur(); }
+});
+lista.addEventListener('pointerdown', e => { const li = e.target.closest('li[data-k]'); if (li) { e.preventDefault(); scegli(risultati[+li.dataset.k]); } });
+$('#ricPulisci').onclick = () => { inp.value = ''; cerca(); inp.focus(); };
+function scegli(p) { ric.classList.remove('aperta'); inp.blur(); apri(p); }
+
+/* ---------- informazioni ---------- */
+function costruisciInfo() {
+  const prova = meta.metodo !== 'clip';
+  if (prova) {
+    $('#infoAvviso').hidden = false;
+    $('#infoAvviso').textContent = 'Mappa provvisoria: calcolata solo su colori e contorni. Appena GitHub Actions termina il calcolo con il modello CLIP, questa pagina mostrerà la versione definitiva.';
+    $('#titoloTesto').insertAdjacentHTML('afterend', '<span class="prova">provvisoria</span>');
+  }
+  const cats = new Set(punti.map(p => p.category)).size;
+  $('#infoDati').innerHTML = [
+    ['Immagini', punti.length + ' foto · ' + cats + ' categorie'],
+    ['Embedding', meta.modello || meta.metodo],
+    ['t-SNE', 'perplessità ' + meta.perplessita + ' · seme ' + meta.seme],
+    ['Calcolata il', meta.generato]
+  ].map(([k, v]) => `<li><b>${esc(k)}</b>${esc(v)}</li>`).join('');
+}
+const btnInfo = $('#btnInfo'), info = $('#info');
+function apriInfo(on) {
+  btnInfo.setAttribute('aria-expanded', on);
+  if (on) { info.hidden = false; info.classList.add('fuori'); requestAnimationFrame(() => info.classList.remove('fuori')); }
+  else { info.classList.add('fuori'); setTimeout(() => { if (info.classList.contains('fuori')) info.hidden = true; }, 280); }
+}
+btnInfo.onclick = () => apriInfo(btnInfo.getAttribute('aria-expanded') !== 'true');
+$('#infoChiudi').onclick = () => apriInfo(false);
+
+addEventListener('keydown', e => {
+  if (e.target.matches('input, textarea')) return;
+  if (e.key === 'Escape') { if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (selezionato) chiudi(); else apriInfo(false); }
+  else if (e.key === '/') { e.preventDefault(); inp.focus(); }
+  else if (e.key === '+' || e.key === '=') zoomIn(1.6, undefined, undefined, true);
+  else if (e.key === '-') zoomIn(1 / 1.6, undefined, undefined, true);
+  else if (e.key === '0') adatta();
+});
+</script>
+</body>
+</html>
