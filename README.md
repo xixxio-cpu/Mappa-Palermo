@@ -32,13 +32,21 @@ IMMAGINI → EMBEDDING NUMERICI → t-SNE → MAPPA VISIVA → INTERPRETAZIONE C
 3. **Immagini più simili.** Per ogni foto vengono salvate le 6 foto più vicine nello spazio degli embedding. Questa vicinanza è più affidabile della distanza sulla mappa.
 4. **Mappa.** `index.html` legge `05_mappa/tsne.json` e mostra le foto. Il colore dell'anello indica la categoria del database.
 
+## Scheda della foto
+
+Cliccando una foto, il suo pallino si ingrandisce e si trasforma in metà pagina con la foto grande, che sfuma verso destra (sul telefono verso il basso).
+Accanto compare il **modello 3D in wireframe** del tipo di oggetto. Ci sono 14 modelli, uno per categoria.
+Il modello gira da solo a 360°: si può trascinare, lanciare e ingrandire con la rotella, e al rilascio torna in posizione e continua a girare.
+Sotto la foto ci sono i dati del database, le 6 immagini più simili e i link alla foto intera e al punto di scatto.
+Chiudendo, la foto torna a essere il pallino sulla mappa.
+
 ## Comandi della pagina
 
 | Azione | 3D | 2D |
 |---|---|---|
 | Trascinare | ruota la nuvola | sposta la mappa |
 | Rotella, + −, due dita | zoom | zoom |
-| Clic su una foto | apre la scheda e porta la foto davanti | apre la scheda |
+| Clic su una foto | il pallino si allarga fino a metà pagina: foto grande e, accanto, il modello 3D dell'oggetto | idem |
 | Spazio o pulsante ‖ | ferma o riavvia la rotazione | — |
 | Frecce | ruotano la nuvola | — |
 | Tasto 3 o pulsante cubo | passa al 2D | passa al 3D |

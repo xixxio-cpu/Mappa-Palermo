@@ -131,32 +131,62 @@
   #voci span { flex:1; min-width:0; }
   #voci b { font-weight:400; font-size:12px; color:#7a8e93; }
 
-  /* ===== SCHEDA (bottom sheet come la scheda dei ping, epoca 2026) ===== */
-  #velo { position:fixed; inset:0; z-index:1790; background:rgba(11,18,36,.38); opacity:0; pointer-events:none; transition:opacity .35s ease; }
-  #velo.attivo { opacity:1; pointer-events:auto; }
-  .scheda { --cornice:#25aeb5; --corpo:#7ac1c1; --corpo-rgb:122,193,193; --acc-scuro:#2a98a9; --bordo:7px;
-            position:fixed; bottom:0; left:0; right:0; margin:0 auto; z-index:1800; width:min(100%, 520px); max-height:88vh; height:88vh;
-            box-sizing:border-box; padding:var(--bordo) var(--bordo) 0; background:var(--cornice); border-radius:46px 46px 0 0; box-shadow:0 -8px 36px rgba(0,35,45,.38);
-            transform:translate3d(0, 110%, 0); transition:transform .56s cubic-bezier(.22,.84,.3,1); outline:none; }
-  .scheda.su { transform:none; }
-  .sch-card { position:relative; height:100%; overflow:hidden; background:var(--corpo); border-radius:calc(46px - var(--bordo)) calc(46px - var(--bordo)) 0 0; }
-  .sch-scorri { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.65) transparent; }
+  /* ===== DETTAGLIO: il pallino si ingrandisce e diventa metà pagina (foto) + modello 3D accanto ===== */
+  #det { --acc-scuro:#2a98a9; position:fixed; inset:0; z-index:1800; color:#fff; overflow:hidden; }
+  #det[hidden] { display:none; }
+  .det-velo { position:absolute; inset:0; background:radial-gradient(ellipse at 75% 50%, #13203d 0, #0b1224 70%); opacity:0; transition:opacity .5s ease; }
+  #det.aperto .det-velo { opacity:1; }
+  .det-foto { position:absolute; left:0; top:0; width:50%; height:100%; overflow:hidden; background:#1c2a47; cursor:zoom-in; will-change:transform, clip-path; }
+  .det-foto img { width:100%; height:100%; object-fit:cover; display:block; transition:opacity .35s ease, transform 6s ease-out; }
+  .det-foto img.cambia { opacity:0; }
+  #det.aperto .det-foto img { transform:scale(1.04); }
+  /* sfumatura: la foto si scioglie nello sfondo verso il modello */
+  .det-foto.pronta { -webkit-mask-image:linear-gradient(to right, #000 62%, rgba(0,0,0,.55) 82%, transparent 100%); mask-image:linear-gradient(to right, #000 62%, rgba(0,0,0,.55) 82%, transparent 100%); }
+  .det-foto::after { content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .5s ease;
+                     background:linear-gradient(to top, rgba(11,18,36,.92) 0, rgba(11,18,36,.55) 34%, rgba(11,18,36,0) 62%); }
+  .det-foto.pronta::after { opacity:1; }
+  .det-testi { position:absolute; left:0; bottom:0; width:50%; max-height:66%; overflow-y:auto; box-sizing:border-box; padding:0 clamp(20px, 4vw, 46px) 30px;
+               scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.5) transparent; }
+  .det-testi > * { opacity:0; transform:translateY(14px); transition:opacity .45s ease, transform .55s cubic-bezier(.22,.84,.3,1); }
+  /* in apertura i testi arrivano quando la foto ha quasi finito di allargarsi; in chiusura spariscono subito */
+  .det-testi > * { transition-duration:.2s; }
+  #det.aperto .det-testi > * { opacity:1; transform:none; transition-duration:.45s, .55s; transition-delay:.5s; }
+  #det.aperto .det-testi > *:nth-child(2) { transition-delay:.56s; } #det.aperto .det-testi > *:nth-child(3) { transition-delay:.62s; }
+  #det.aperto .det-testi > *:nth-child(4) { transition-delay:.68s; } #det.aperto .det-testi > *:nth-child(5) { transition-delay:.74s; }
+  .det-testi .sch-desc, .det-testi .sch-sez, .det-testi .sch-simili, .det-testi .sch-azioni { margin-left:0; }
+  .det-testi .sch-simili { max-width:420px; }
+  .det-modello { position:absolute; right:0; top:0; width:50%; height:100%; opacity:0; transform:scale(.92); transition:opacity .25s ease, transform .3s ease; }
+  #det.aperto .det-modello { opacity:1; transform:none; transition:opacity .7s ease .35s, transform .9s cubic-bezier(.22,.84,.3,1) .35s; }
+  #detTela { position:absolute; inset:0; width:100%; height:100%; cursor:grab; touch-action:none; }
+  #detTela.trascina { cursor:grabbing; }
+  .det-nome { position:absolute; left:50%; top:28px; transform:translateX(-50%); text-align:center; pointer-events:none; white-space:nowrap; }
+  .det-nome small { display:block; font:600 11px Arial, sans-serif; letter-spacing:.18em; text-transform:uppercase; color:#5fd0d8; }
+  .det-nome span { display:inline-block; margin-top:4px; padding:5px 14px 6px; border-radius:10px; background:#fff; color:#14262b; font:400 24px var(--ft); letter-spacing:.02em; box-shadow:0 1px 5px rgba(0,0,0,.4); }
+  .det-aiuto { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); color:#9fb3b8; font-size:12.5px; white-space:nowrap; pointer-events:none; }
+  .det-chiudi { position:absolute; top:18px; right:18px; z-index:5; opacity:0; transform:scale(.6); transition:opacity .3s ease .2s, transform .4s cubic-bezier(.3,1.4,.5,1) .2s, background .24s ease, color .24s ease; }
+  #det.aperto .det-chiudi { opacity:1; transform:none; }
+  @media (max-width:799px) {
+    #det { overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; }
+    #det[hidden] { display:none; }
+    .det-velo { position:fixed; }
+    .det-foto { position:relative; flex:none; width:100%; height:44vh; order:1; }
+    .det-foto.pronta { -webkit-mask-image:linear-gradient(to bottom, #000 70%, transparent 100%); mask-image:linear-gradient(to bottom, #000 70%, transparent 100%); }
+    .det-foto::after { display:none; }
+    .det-modello { position:relative; flex:none; width:100%; height:40vh; order:2; margin-top:-4vh; }
+    .det-nome { top:4px; } .det-nome span { font-size:19px; }
+    .det-aiuto { bottom:6px; font-size:11.5px; }
+    .det-testi { position:relative; width:100%; max-height:none; overflow:visible; order:3; padding:6px 20px 34px; }
+    .det-chiudi { position:fixed; top:12px; right:12px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .det-foto img { transition:opacity .2s ease; } #det.aperto .det-foto img { transform:none; } }
   .sch-chiudi { position:absolute; top:14px; right:14px; z-index:7; width:42px; height:42px; padding:0; border:0; border-radius:50%; display:grid; place-items:center;
                 background:rgba(255,255,255,.95); color:var(--acc-scuro); cursor:pointer; box-shadow:0 2px 10px rgba(0,40,50,.38);
                 transition:background .24s ease, color .24s ease, transform .24s cubic-bezier(.3,.7,.3,1); }
   .sch-chiudi svg { width:18px; height:18px; transition:transform .36s cubic-bezier(.3,.7,.3,1); }
   .sch-chiudi:hover { background:var(--acc-scuro); color:#fff; transform:scale(1.08); }
   .sch-chiudi:hover svg { transform:rotate(90deg); }
-  .sch-hero { position:relative; height:min(380px, 46vh); background:#25aeb5; overflow:hidden; cursor:zoom-in; }
-  .sch-hero img { width:100%; height:100%; object-fit:cover; display:block; }
-  .scheda.entra .sch-hero img { animation:schImg 1s cubic-bezier(.2,.7,.2,1) both; }
-  @keyframes schImg { from { transform:scale(1.1); opacity:.35; } to { transform:none; opacity:1; } }
-  .sch-dissolv { position:absolute; left:0; right:0; bottom:0; height:130px; pointer-events:none;
-                 background:linear-gradient(to bottom, rgba(var(--corpo-rgb),0) 0%, rgba(var(--corpo-rgb),.31) 11%, rgba(var(--corpo-rgb),.56) 20%,
-                   rgba(var(--corpo-rgb),.75) 30%, rgba(var(--corpo-rgb),.89) 38%, rgba(var(--corpo-rgb),.97) 46%, rgb(var(--corpo-rgb)) 52%); }
-  .sch-testi { position:relative; z-index:2; margin-top:-72px; padding:0 clamp(18px, 6vw, 32px) calc(34px + env(safe-area-inset-bottom)); color:#fff; }
   .sch-intest { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:8px 14px; }
-  .sch-titolo { flex:1 1 0; min-width:min-content; max-width:100%; margin:0; font:400 clamp(22px, 6.4vw, 30px)/1.05 var(--ft); text-transform:uppercase; letter-spacing:.01em;
+  .sch-titolo { flex:1 1 0; min-width:min-content; max-width:100%; margin:0; font:400 clamp(24px, 3vw, 36px)/1.05 var(--ft); text-transform:uppercase; letter-spacing:.01em;
                 overflow-wrap:break-word; text-shadow:0 1px 8px rgba(0,60,70,.28); }
   .sch-titolo .sottolineato { display:inline; padding-right:.6em; border-bottom:2px solid #fff; }
   .sch-meta { flex:0 1 auto; max-width:42%; margin-left:auto; text-align:right; font:400 clamp(16px, 4.6vw, 20px)/1.14 var(--ft); padding-bottom:3px; text-shadow:0 1px 6px rgba(0,60,70,.28); }
@@ -288,22 +318,23 @@
 </section>
 <div id="hint">Trascina per spostarti · rotella o + − per lo zoom · clic su una foto per la scheda</div>
 
-<div id="velo"></div>
-<section id="scheda" class="scheda" role="dialog" aria-modal="false" aria-labelledby="schTitolo" tabindex="-1" aria-hidden="true">
-  <div class="sch-card">
-    <button class="sch-chiudi" id="schChiudi" type="button" aria-label="Chiudi scheda"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
-    <div class="sch-scorri" id="schScorri">
-      <div class="sch-hero" id="schHero"><img id="schImg" alt=""><div class="sch-dissolv"></div></div>
-      <div class="sch-testi">
-        <div class="sch-intest"><h2 class="sch-titolo" id="schTitolo"></h2><div class="sch-meta" id="schMeta"></div></div>
-        <div class="sch-desc" id="schDesc"></div>
-        <div class="sch-sez">Immagini più simili<small>somiglianza calcolata sugli embedding</small></div>
-        <div class="sch-simili" id="schSimili"></div>
-        <div class="sch-azioni" id="schAzioni"></div>
-      </div>
-    </div>
+<div id="det" hidden role="dialog" aria-modal="true" aria-labelledby="detTitolo">
+  <div class="det-velo" id="detVelo"></div>
+  <div class="det-foto" id="detFoto"><img id="detImg" alt=""></div>
+  <div class="det-modello" id="detModello">
+    <canvas id="detTela" aria-label="Modello 3D dell'oggetto: trascina per ruotarlo"></canvas>
+    <div class="det-nome"><small>Modello 3D</small><span id="detNomeModello"></span></div>
+    <div class="det-aiuto">Trascina per ruotare · al rilascio riprende a girare</div>
   </div>
-</section>
+  <div class="det-testi" id="detTesti">
+    <div class="sch-intest"><h2 class="sch-titolo" id="detTitolo"></h2><div class="sch-meta" id="detMeta"></div></div>
+    <div class="sch-desc" id="detDesc"></div>
+    <div class="sch-sez">Immagini più simili<small>somiglianza calcolata sugli embedding</small></div>
+    <div class="sch-simili" id="detSimili"></div>
+    <div class="sch-azioni" id="detAzioni"></div>
+  </div>
+  <button class="sch-chiudi det-chiudi" id="detChiudi" type="button" aria-label="Chiudi"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
+</div>
 <div id="lightbox" hidden><img id="lbImg" alt=""><button id="lbChiudi" type="button" aria-label="Chiudi">✕</button></div>
 
 <script>
@@ -419,7 +450,7 @@ function zoomIn(fattore, cx = innerWidth / 2, cy = innerHeight / 2, anima = fals
 function centraSu(p, s = Math.max(vista.s, vista.s0 * 3)) {
   if (modo3d) { mettiDavanti(p); return; }
   // con la scheda aperta il punto va a sinistra (schermo largo) o in alto (telefono)
-  const aperta = $('#scheda').classList.contains('su'), largo = innerWidth >= 900;
+  const aperta = false, largo = innerWidth >= 900;
   const cx = aperta && largo ? (innerWidth - Math.min(innerWidth, 520)) / 4 : innerWidth / 2;
   const cy = aperta && !largo ? innerHeight * .06 : innerHeight / 2;
   vaiA({ s, x:cx - p.mx * s, y:cy - p.my * s });
@@ -589,6 +620,45 @@ const MODELLI = (() => {
       poli(L, [[x, .98, 0], [x - .03, .9, 0], [x, .86, 0], [x + .03, .9, 0]], true);
     }
     scatola(L, -w - .07, -w - .01, 0, .95, -.03, .03); scatola(L, w + .01, w + .07, 0, .95, -.03, .03); }
+  { const L = m.lampioneAlto = [];                                   // lampione a palo alto con braccio (pastorale)
+    tronco(L, 0, .1, .1, .085); tronco(L, .1, .18, .065, .045); tronco(L, .18, 1.5, .03, .02, 10, 4);
+    poli(L, anello(.7, .04), true); poli(L, anello(1.5, .03), true);
+    poli(L, bezier([0, 1.48, 0], [.05, 1.68, 0], [.38, 1.6, 0], 14), false); voluta(L, .12, 1.52, .045);
+    seg(L, [.38, 1.6, 0], [.38, 1.55, 0]);
+    const a = anello(1.55, .03, 10, .38), b = anello(1.47, .085, 12, .38); poli(L, a, true); poli(L, b, true);
+    for (let i = 0; i < 10; i += 2) seg(L, a[i], b[Math.round(i * 1.2) % 12]);
+    sfera(L, .38, 1.44, 0, .03); }
+  { const L = m.basamento = [];                                      // basamento di lampione in ghisa
+    tronco(L, 0, .1, .22, .21, 16, 8); tronco(L, .1, .22, .17, .15, 16, 8); poli(L, anello(.16, .16, 16), true);
+    tronco(L, .22, .62, .12, .09, 16, 8); poli(L, anello(.32, .113, 16), true); poli(L, anello(.52, .096, 16), true);
+    for (let i = 0; i < 4; i++) {                                     // rilievi decorativi sulle quattro facce
+      const a = i / 4 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = .108;
+      const pts = Array.from({ length:13 }, (_, k) => { const t = k / 12 * Math.PI * 2; return [c * r - s * .035 * Math.cos(t), .42 + .055 * Math.sin(t), s * r + c * .035 * Math.cos(t)]; });
+      poli(L, pts, true);
+    }
+    tronco(L, .62, .72, .1, .075, 16, 8); tronco(L, .72, 1.05, .06, .05, 12, 4); }
+  { const L = m.caditoia = [];                                       // cordolo con bocca di scarico e griglia
+    scatola(L, -.55, .55, 0, .2, -.2, .2);
+    poli(L, Array.from({ length:13 }, (_, i) => { const a = i / 12 * Math.PI; return [.15 * Math.cos(a), .14 * Math.sin(a), .2]; }), false);
+    seg(L, [-.15, 0, .2], [.15, 0, .2]);
+    const gz0 = -.62, gz1 = -.26; poli(L, [[-.3, .02, gz0], [.3, .02, gz0], [.3, .02, gz1], [-.3, .02, gz1]], true);
+    for (let i = 1; i < 8; i++) { const x = -.3 + i * .075; seg(L, [x, .02, gz0], [x, .02, gz1]); }
+    poli(L, [[-.55, 0, .2], [.55, 0, .2], [.55, 0, .62], [-.55, 0, .62]], true); }
+  { const L = m.griglia = [];                                        // copertura piramidale a griglia
+    const s = .3, h = .34;
+    scatola(L, -s, s, 0, h, -s, s);
+    for (let i = 1; i < 6; i++) { const v = -s + i * s / 3;
+      for (const z of [-s, s]) seg(L, [v, 0, z], [v, h, z]);
+      for (const x of [-s, s]) seg(L, [x, 0, v], [x, h, v]); }
+    for (const y of [h / 3, h * 2 / 3]) poli(L, [[-s, y, -s], [s, y, -s], [s, y, s], [-s, y, s]], true);
+    const r = s + .06, base = [[-r, h, -r], [r, h, -r], [r, h, r], [-r, h, r]];
+    poli(L, base, true); base.forEach(p => seg(L, p, [0, h + .3, 0])); sfera(L, 0, h + .34, 0, .035); }
+  { const L = m.targa = [];                                          // targa stradale in marmo
+    scatola(L, -.6, .6, 0, 1.2, -.12, -.04);
+    poli(L, [[-.42, .55, 0], [.42, .55, 0], [.42, .9, 0], [-.42, .9, 0]], true);
+    poli(L, [[-.38, .59, 0], [.38, .59, 0], [.38, .86, 0], [-.38, .86, 0]], true);
+    for (const [x, y] of [[-.38, .59], [.38, .59], [-.38, .86], [.38, .86]]) poli(L, cerchioV(x * .93, y + (y < .7 ? .02 : -.02), 0, .012, 'xy', 8), true);
+    for (const [y, w] of [[.79, .26], [.72, .3], [.65, .16]]) seg(L, [-w, y, 0], [w, y, 0]); }
   return m;
 })();
 const PAVIMENTO = 1.22, ANELLO = 2.35, SCALA_MOD = .95;
@@ -674,7 +744,7 @@ function colpisci(x, y) {
 }
 function mettiDavanti(p) {           // ruota la nuvola finché il punto è davanti, al centro
   const x = p.x3, y = -p.y3, z = p.z3, r = Math.hypot(x, z) || 1e-6;
-  const aperta = $('#scheda').classList.contains('su'), largo = innerWidth >= 900;
+  const aperta = false, largo = innerWidth >= 900;
   meta3 = { yaw:Math.atan2(-x, z), pitch:Math.atan2(y, r), zoom:Math.max(zoomUtente, 1.9),
             cx:aperta && largo ? (innerWidth - Math.min(innerWidth, 520)) / 4 - innerWidth / 2 : 0,
             cy:aperta && !largo ? innerHeight * .1 - innerHeight / 2 : 0 };
@@ -819,46 +889,198 @@ function aggiornaStati() {
   disegnaLinee();
 }
 
-/* ---------- scheda ---------- */
-function apri(p) {
-  selezionato = p; aggiornaStati();
-  const sch = $('#scheda');
-  $('#schImg').src = CARTELLA_IMG + encodeURIComponent(p.filename); $('#schImg').alt = p.subject;
-  $('#schTitolo').innerHTML = `<span class="sottolineato">${esc(p.subject)}</span>`;
-  $('#schMeta').innerHTML = `${esc(p.category)}<small>${esc(p.id)}</small>`;
+/* ---------- dettaglio: il pallino diventa metà pagina, accanto il modello 3D ---------- */
+const det = $('#det'), detFoto = $('#detFoto'), detImg = $('#detImg'), detTela = $('#detTela'), dctx = detTela.getContext('2d');
+let detAperto = false, animDet = null, caricoFoto = 0;
+
+function posPunto(p) {                       // dove si trova (sullo schermo) il pallino della foto
+  if (modo3d && p.s3) return { x:p.s3.x, y:p.s3.y, r:p.r3 || 15 };
+  if (!modo3d) { const q = schermo(p); return { x:q.x, y:q.y, r:lato() / 2 }; }
+  return { x:innerWidth / 2, y:innerHeight / 2, r:20 };
+}
+// cerchio e rettangolo descritti con gli stessi punti: così il browser può trasformare l'uno nell'altro
+function forme(w, h) {
+  const ang = [];
+  for (let i = 0; i < 64; i++) ang.push(-Math.PI + i / 64 * Math.PI * 2);
+  const c = Math.atan2(h, w); [-Math.PI + c, -c, c, Math.PI - c].forEach(a => ang.push(a));   // gli spigoli esatti
+  ang.sort((a, b) => a - b);
+  const rr = Math.min(w, h) / 2, px = v => v.toFixed(1) + 'px';
+  const cerchio = ang.map(a => `${px(w / 2 + rr * Math.cos(a))} ${px(h / 2 + rr * Math.sin(a))}`);
+  const rett = ang.map(a => { const co = Math.cos(a), si = Math.sin(a), k = Math.min(Math.abs(co) > 1e-9 ? (w / 2) / Math.abs(co) : 1e9, Math.abs(si) > 1e-9 ? (h / 2) / Math.abs(si) : 1e9);
+    return `${px(w / 2 + k * co)} ${px(h / 2 + k * si)}`; });
+  return { cerchio:`polygon(${cerchio.join(',')})`, rett:`polygon(${rett.join(',')})`, rr };
+}
+function fotogrammi(p) {
+  const r = detFoto.getBoundingClientRect(), f = forme(r.width, r.height), q = posPunto(p);
+  const s = Math.max(.01, q.r / f.rr), dx = q.x - (r.left + r.width / 2), dy = q.y - (r.top + r.height / 2);
+  return [{ transform:`translate(${dx}px, ${dy}px) scale(${s})`, clipPath:f.cerchio }, { transform:'none', clipPath:f.rett }];
+}
+
+function riempi(p) {
+  detImg.alt = p.subject;
+  const mio = ++caricoFoto, grande = new Image();
+  grande.onload = () => { if (mio !== caricoFoto) return; detImg.src = grande.src; detImg.classList.remove('cambia'); };
+  grande.src = CARTELLA_IMG + encodeURIComponent(p.filename);
+  $('#detTitolo').innerHTML = `<span class="sottolineato">${esc(p.subject)}</span>`;
+  $('#detMeta').innerHTML = `${esc(p.category)}<small>${esc(p.id)}</small>`;
   const righe = [];
   if (p.notes) righe.push(`<p>${esc(p.notes)}</p>`);
   if (p.luogo) righe.push(`<p><b>Luogo</b> · ${esc(p.luogo)}</p>`);
   if (p.data) righe.push(`<p><b>Scatto</b> · ${esc(formattaData(p.data))}${p.ora ? ', ore ' + esc(p.ora.slice(0, 5)) : ''}</p>`);
   righe.push(`<p><b>Fonte</b> · ${esc(p.source || 'non nota')}${p.author && p.author !== 'non noto' ? ' · ' + esc(p.author) : ''}</p>`);
   righe.push(`<p><b>File</b> · ${esc(p.filename)}${p.file_originale ? ' (originale ' + esc(p.file_originale) + ')' : ''}</p>`);
-  $('#schDesc').innerHTML = righe.join('');
-  $('#schSimili').innerHTML = p.vicini.map((id, k) => {
+  $('#detDesc').innerHTML = righe.join('');
+  $('#detSimili').innerHTML = p.vicini.map((id, k) => {
     const v = perId.get(id); if (!v) return '';
     const perc = p.somiglianza ? Math.round(p.somiglianza[k] * 100) : null;
     return `<button type="button" data-id="${esc(id)}" style="--c:${v.c}" title="${esc(v.id + ' · ' + v.subject)}"><img alt="${esc(v.subject)}" src="${CARTELLA_MINI + encodeURIComponent(v.filename)}">${perc !== null ? `<span>${perc}%</span>` : ''}</button>`;
   }).join('');
-  const az = [`<button type="button" class="pieno" id="schFoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>Apri la foto</button>`];
+  const az = [`<button type="button" class="pieno" id="detApriFoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>Apri la foto</button>`];
   if (p.lat && p.lon) az.push(`<a href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(p.lat)}&mlon=${encodeURIComponent(p.lon)}#map=19/${encodeURIComponent(p.lat)}/${encodeURIComponent(p.lon)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.9 6.5 12.5 6.5 12.5S18.5 13.9 18.5 9A6.5 6.5 0 0 0 12 2.5zm0 9a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>Dove è stata scattata</a>`);
-  $('#schAzioni').innerHTML = az.join('');
-  $('#schFoto').onclick = apriFoto;
-  $('#schScorri').scrollTop = 0;
-  sch.classList.remove('entra'); void sch.offsetWidth; sch.classList.add('entra');
-  sch.classList.add('su'); sch.setAttribute('aria-hidden', 'false'); $('#velo').classList.add('attivo');
-  centraSu(p);
+  $('#detAzioni').innerHTML = az.join('');
+  $('#detApriFoto').onclick = apriFoto;
+  caricaModello(p.category);
+}
+
+function apri(p) {
+  if (!p) return;
+  $('#etichetta').hidden = true; sopra = null;
+  if (detAperto) {                           // già aperto: cambia foto con una dissolvenza
+    selezionato = p; aggiornaStati();
+    detImg.classList.add('cambia'); setTimeout(() => riempi(p), 180);
+    $('#detTesti').scrollTop = 0; if (innerWidth < 800) det.scrollTo({ top:0, behavior:'smooth' });
+    return;
+  }
+  selezionato = p; aggiornaStati();
+  if (modo3d) { meta3 = null; velYaw = 0; velPitch = 0; }
+  detImg.classList.remove('cambia');
+  detImg.src = CARTELLA_MINI + encodeURIComponent(p.filename);   // subito la miniatura (già caricata), poi la foto grande
+  riempi(p);
+  det.hidden = false; det.scrollTop = 0; detAperto = true;
+  detFoto.classList.remove('pronta');
+  cancellaAnim();
+  animDet = detFoto.animate(fotogrammi(p), { duration:780, easing:'cubic-bezier(.7,0,.2,1)' });
+  animDet.onfinish = () => { detFoto.classList.add('pronta'); animDet = null; };
+  requestAnimationFrame(() => det.classList.add('aperto'));
+  avviaModello();
+  setTimeout(() => $('#detChiudi').focus({ preventScroll:true }), 400);
 }
 function chiudi() {
   if (!selezionato) return;
-  selezionato = null; aggiornaStati();
-  $('#scheda').classList.remove('su'); $('#scheda').setAttribute('aria-hidden', 'true'); $('#velo').classList.remove('attivo');
-  if (modo3d) { meta3 = null; velYaw = 0; }   // riparte subito a girare e torna alla posizione base
+  const p = selezionato;
+  const fine = () => {
+    det.hidden = true; detAperto = false; animDet = null;
+    selezionato = null; aggiornaStati();
+    if (modo3d) { meta3 = null; velYaw = 0; }    // riparte subito a girare e torna alla posizione base
+  };
+  if (!detAperto) { fine(); return; }
+  det.classList.remove('aperto'); detFoto.classList.remove('pronta');
+  cancellaAnim();
+  const [da, a] = fotogrammi(p);
+  animDet = detFoto.animate([a, da], { duration:560, easing:'cubic-bezier(.6,0,.3,1)', fill:'forwards' });
+  animDet.onfinish = () => { animDet.cancel(); fine(); };
 }
-$('#schSimili').onclick = e => { const b = e.target.closest('button'); if (b) apri(perId.get(b.dataset.id)); };
-$('#schChiudi').onclick = chiudi; $('#velo').onclick = chiudi;
-$('#schHero').onclick = apriFoto;
+function cancellaAnim() { if (animDet) { animDet.onfinish = null; animDet.cancel(); animDet = null; } }
+$('#detSimili').onclick = e => { const b = e.target.closest('button'); if (b) apri(perId.get(b.dataset.id)); };
+$('#detChiudi').onclick = chiudi;
+detFoto.onclick = () => { if (!animDet) apriFoto(); };
 function apriFoto() { if (!selezionato) return; $('#lbImg').src = CARTELLA_IMG + encodeURIComponent(selezionato.filename); $('#lightbox').hidden = false; }
 $('#lightbox').onclick = () => $('#lightbox').hidden = true;
 function formattaData(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? `${+m[3]}/${+m[2]}/${m[1]}` : d; }
+
+/* ---------- modello 3D dell'oggetto: gira da solo, si trascina, al rilascio riprende ---------- */
+const MODELLO_CAT = {
+  'Lampione su palo':'lampione', 'Lampione a palo alto con braccio':'lampioneAlto', 'Lampione a mensola':'mensola', 'Basamento di lampione':'basamento',
+  'Candelabro in ghisa':'candelabro', 'Chiusino':'chiusino', 'Caditoia / scolo':'caditoia', 'Grata di finestra':'grata', 'Cancellata / recinzione':'cancellata',
+  'Griglia di protezione':'griglia', 'Fontanella':'fontanella', 'Chiosco':'chiosco', 'Targa stradale':'targa', 'Dissuasore':'dissuasore'
+};
+const NOME_MODELLO = {
+  lampione:'Lampione su palo', lampioneAlto:'Lampione a pastorale', mensola:'Lampione a mensola', basamento:'Basamento in ghisa', candelabro:'Candelabro a due bracci',
+  chiusino:'Chiusino a griglia', caditoia:'Bocca di scarico', grata:'Grata a losanghe', cancellata:'Cancellata a lance', griglia:'Griglia di protezione',
+  fontanella:'Fontanella', chiosco:'Chiosco liberty', targa:'Targa stradale', dissuasore:'Dissuasori'
+};
+const MV_GIRO = 14, MV_PITCH = -.42;
+const mv = { nome:'', segs:[], piano:-.8, yaw:.4, pitch:MV_PITCH, velYaw:0, velPitch:0, zoom:1, alfa:0, attivo:false, t:0, drag:null, dpr:1 };
+function caricaModello(cat) {
+  const nome = MODELLO_CAT[cat] || 'lampione';
+  $('#detNomeModello').textContent = NOME_MODELLO[nome] || cat;
+  if (nome === mv.nome) return;
+  const S = MODELLI[nome];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const s of S) for (const o of [0, 3]) { x0 = Math.min(x0, s[o]); x1 = Math.max(x1, s[o]); y0 = Math.min(y0, s[o + 1]); y1 = Math.max(y1, s[o + 1]); z0 = Math.min(z0, s[o + 2]); z1 = Math.max(z1, s[o + 2]); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2, k = 1.75 / Math.max(x1 - x0, y1 - y0, z1 - z0);
+  mv.segs = S.map(s => [(s[0] - cx) * k, (s[1] - cy) * k, (s[2] - cz) * k, (s[3] - cx) * k, (s[4] - cy) * k, (s[5] - cz) * k]);
+  mv.piano = (y0 - cy) * k - .02;
+  mv.nome = nome; mv.alfa = 0;
+}
+function avviaModello() {
+  mv.velYaw = Math.PI * 2 / MV_GIRO * 5;     // entra con uno slancio che rallenta fino alla rotazione normale
+  mv.pitch = MV_PITCH + .5; mv.velPitch = 0; mv.zoom = 1;
+  if (!mv.attivo) { mv.attivo = true; mv.t = 0; requestAnimationFrame(cicloModello); }
+}
+function cicloModello(t) {
+  if (!detAperto) { mv.attivo = false; return; }
+  const dt = Math.min(.05, (t - (mv.t || t)) / 1000); mv.t = t;
+  if (!mv.drag) {
+    mv.velYaw += (Math.PI * 2 / MV_GIRO - mv.velYaw) * smorza(dt, 1.6);
+    mv.yaw += mv.velYaw * dt;
+    mv.velPitch *= Math.exp(-dt * 6);
+    mv.pitch += mv.velPitch * dt + (MV_PITCH - mv.pitch) * smorza(dt, 3);
+  }
+  mv.alfa = Math.min(1, mv.alfa + dt * 2.2);
+  disegnaModello();
+  requestAnimationFrame(cicloModello);
+}
+function disegnaModello() {
+  const r = detTela.getBoundingClientRect(); if (!r.width) return;
+  mv.dpr = Math.min(2, devicePixelRatio || 1);
+  const W = Math.round(r.width * mv.dpr), H = Math.round(r.height * mv.dpr);
+  if (detTela.width !== W || detTela.height !== H) { detTela.width = W; detTela.height = H; }
+  const w = r.width, h = r.height, g = dctx;
+  g.setTransform(mv.dpr, 0, 0, mv.dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const f = Math.min(w, h) * (w < 500 ? .4 : .34) * mv.zoom, D = 3.2, cx = w / 2, cy = h * .53;
+  const ca = Math.cos(mv.yaw), sa = Math.sin(mv.yaw), cb = Math.cos(mv.pitch), sb = Math.sin(mv.pitch);
+  const P = (x, y, z) => { y = -y; const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y2 = y * cb - z1 * sb, z2 = y * sb + z1 * cb, k = D / (D - z2); return [cx + x1 * f * k, cy + y2 * f * k, z2]; };
+  // basamento: cerchi e raggi sul piano d'appoggio
+  g.lineWidth = 1; g.strokeStyle = `rgba(42,152,169,${.32 * mv.alfa})`; g.beginPath();
+  for (const rr of [.55, .9, 1.15]) for (let i = 0; i <= 60; i++) { const a = i / 60 * Math.PI * 2, q = P(rr * Math.cos(a), mv.piano, rr * Math.sin(a)); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, q1 = P(.55 * Math.cos(a), mv.piano, .55 * Math.sin(a)), q2 = P(1.15 * Math.cos(a), mv.piano, 1.15 * Math.sin(a)); g.moveTo(q1[0], q1[1]); g.lineTo(q2[0], q2[1]); }
+  g.stroke();
+  // il modello: le linee lontane più tenui, alone turchese + tratto chiaro
+  const fasce = [[], [], [], []];
+  for (const s of mv.segs) {
+    const a = P(s[0], s[1], s[2]), b = P(s[3], s[4], s[5]), z = (a[2] + b[2]) / 2;
+    fasce[Math.max(0, Math.min(3, Math.floor((z + 1) / 2 * 4)))].push(a[0], a[1], b[0], b[1]);
+  }
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  fasce.forEach((L, i) => {
+    if (!L.length) return;
+    const al = (.3 + i * .23) * mv.alfa;
+    g.beginPath(); for (let k = 0; k < L.length; k += 4) { g.moveTo(L[k], L[k + 1]); g.lineTo(L[k + 2], L[k + 3]); }
+    g.lineWidth = 6; g.strokeStyle = `rgba(37,174,181,${(al * .16).toFixed(3)})`; g.stroke();
+    g.lineWidth = 1.7; g.strokeStyle = `rgba(178,244,248,${al.toFixed(3)})`; g.stroke();
+  });
+}
+detTela.addEventListener('pointerdown', e => {
+  detTela.setPointerCapture(e.pointerId); detTela.classList.add('trascina');
+  mv.drag = { x:e.clientX, y:e.clientY, yaw:mv.yaw, pitch:mv.pitch, t:performance.now(), ux:e.clientX, uy:e.clientY, v:0, vp:0 };
+});
+detTela.addEventListener('pointermove', e => {
+  const d = mv.drag; if (!d) return;
+  mv.yaw = d.yaw + (e.clientX - d.x) * .01; mv.pitch = Math.max(-1.5, Math.min(1.5, d.pitch + (e.clientY - d.y) * .01));
+  const ora = performance.now(), dtm = Math.max(1, ora - d.t) / 1000;
+  d.v += ((e.clientX - d.ux) * .01 / dtm - d.v) * .35; d.vp += ((e.clientY - d.uy) * .01 / dtm - d.vp) * .35;
+  d.t = ora; d.ux = e.clientX; d.uy = e.clientY;
+});
+const fineModello = () => {
+  const d = mv.drag; if (!d) return;
+  const fermo = performance.now() - d.t > 90;
+  mv.velYaw = fermo ? Math.PI * 2 / MV_GIRO : Math.max(-9, Math.min(9, d.v));
+  mv.velPitch = fermo ? 0 : Math.max(-4, Math.min(4, d.vp));
+  mv.drag = null; detTela.classList.remove('trascina');
+};
+detTela.addEventListener('pointerup', fineModello); detTela.addEventListener('pointercancel', fineModello);
+detTela.addEventListener('wheel', e => { e.preventDefault(); mv.zoom = Math.max(.6, Math.min(2.4, mv.zoom * Math.exp(-e.deltaY * .0015))); }, { passive:false });
 
 /* ---------- ricerca ---------- */
 const ric = $('#ricerca'), inp = $('#ricInput'), lista = $('#ricLista');
