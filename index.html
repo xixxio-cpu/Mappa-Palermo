@@ -431,9 +431,13 @@ function centraSu(p, s = Math.max(vista.s, vista.s0 * 3)) {
    =================================================================== */
 const tela = $('#tela'), ctx = tela.getContext('2d');
 const GIRO = 40;                                   // secondi per un giro completo
-const v3 = { yaw:.6, pitch:-.32, zoom:1, cx:0, cy:0 }; // vista attuale
-let meta3 = null;                                  // vista verso cui ci si sta muovendo
-let modo3d = false, gira = true, ultimoTocco = 0, sopra = null, dpr = 1, ultimoT = 0, cicloAttivo = false;
+const BASE = { pitch:-.32, cx:0, cy:0 };           // posizione base: ci si torna sempre al rilascio
+const v3 = { yaw:.6, pitch:BASE.pitch, zoom:1, cx:0, cy:0 }; // vista attuale
+let meta3 = null;                                  // vista verso cui ci si sta muovendo (foto scelta)
+let velYaw = 0, velPitch = 0, zoomUtente = 1;      // velocità di rotazione (rad/s) e zoom scelto
+let modo3d = false, gira = true, sopra = null, dpr = 1, ultimoT = 0, cicloAttivo = false;
+const crociera = () => gira && !selezionato ? Math.PI * 2 / GIRO : 0;
+const smorza = (dt, k) => 1 - Math.exp(-dt * k);  // avvicinamento morbido, indipendente dai fotogrammi
 
 function haDati3d() { return punti.length && punti.every(p => isFinite(p.x3) && isFinite(p.y3) && isFinite(p.z3)); }
 function preparaSprite(p) {
@@ -458,37 +462,176 @@ function ruota(x, y, z) {            // yaw attorno all'asse verticale, poi pitc
 }
 const DIST = 3.4;                    // distanza della camera (prospettiva)
 function proietta(x, y, z) {
-  const [a, b, c] = ruota(x, y, z), f = Math.min(innerWidth, innerHeight) * (innerWidth < 640 ? .46 : .4) * v3.zoom, k = DIST / (DIST - c);
-  return { x:innerWidth / 2 + v3.cx + a * f * k, y:innerHeight / 2 + v3.cy + b * f * k, z:c, k };
+  const [a, b, c] = ruota(x, y, z), f = Math.min(innerWidth, innerHeight) * (innerWidth < 640 ? .44 : .36) * v3.zoom, k = DIST / (DIST - c);
+  return { x:innerWidth / 2 + v3.cx + a * f * k, y:innerHeight * .46 + v3.cy + b * f * k, z:c, k };
 }
 function raggio(k) { return Math.max(7, Math.min(70, (innerWidth < 640 ? 11 : 15) * Math.sqrt(v3.zoom) * k)); }
 
 function ciclo(t) {
   if (!modo3d) { cicloAttivo = false; return; }
   const dt = Math.min(.05, (t - (ultimoT || t)) / 1000); ultimoT = t;
-  const fermo = puntatori.size || selezionato || meta3 || t - ultimoTocco < 2500;
-  if (gira && !fermo) v3.yaw += dt * Math.PI * 2 / GIRO;
-  if (meta3) {                       // avvicinamento morbido alla vista scelta
-    const e = 1 - Math.pow(.0009, dt);
+  const trascinando = trascinato && puntatori.size > 0;
+  if (meta3) {                       // la foto scelta viene portata davanti
+    const e = smorza(dt, 7);
     let dy = meta3.yaw - v3.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     v3.yaw += dy * e; v3.pitch += (meta3.pitch - v3.pitch) * e;
     v3.zoom *= Math.pow(meta3.zoom / v3.zoom, e); v3.cx += (meta3.cx - v3.cx) * e; v3.cy += (meta3.cy - v3.cy) * e;
+    velYaw = 0; velPitch = 0;
     if (Math.abs(dy) < .002 && Math.abs(meta3.pitch - v3.pitch) < .002 && Math.abs(Math.log(meta3.zoom / v3.zoom)) < .003) meta3 = null;
+  } else if (!trascinando) {
+    // slancio del trascinamento che sfuma nella rotazione continua (mai ferma)
+    velYaw += (crociera() - velYaw) * smorza(dt, 1.8);
+    v3.yaw += velYaw * dt;
+    if (!selezionato) {              // ritorno elastico alla posizione base
+      velPitch *= Math.exp(-dt * 6);
+      v3.pitch += velPitch * dt + (BASE.pitch - v3.pitch) * smorza(dt, 3.2);
+      v3.cx += (BASE.cx - v3.cx) * smorza(dt, 4); v3.cy += (BASE.cy - v3.cy) * smorza(dt, 4);
+      v3.zoom *= Math.pow(zoomUtente / v3.zoom, smorza(dt, 5));
+    }
   }
   disegna3d();
   requestAnimationFrame(ciclo);
 }
 function avviaCiclo() { if (!cicloAttivo) { cicloAttivo = true; ultimoT = 0; requestAnimationFrame(ciclo); } }
 
+/* ---------- sfondo: modelli 3D "scheletrizzati" degli oggetti dell'archivio ---------- */
+// Ogni modello è un elenco di segmenti [x1,y1,z1,x2,y2,z2] in coordinate locali (y verso l'alto, base a y=0).
+const MODELLI = (() => {
+  const T = Math.PI * 2;
+  const seg = (L, a, b) => L.push([a[0], a[1], a[2], b[0], b[1], b[2]]);
+  const poli = (L, pts, chiuso) => { for (let i = 0; i < pts.length - (chiuso ? 0 : 1); i++) seg(L, pts[i], pts[(i + 1) % pts.length]); };
+  const anello = (y, r, n = 14, cx = 0, cz = 0, fase = 0) => Array.from({ length:n }, (_, i) => [cx + r * Math.cos(fase + i / n * T), y, cz + r * Math.sin(fase + i / n * T)]);
+  const cerchioV = (cx, cy, cz, r, piano, n = 14) => Array.from({ length:n }, (_, i) => {
+    const a = i / n * T, c = r * Math.cos(a), s = r * Math.sin(a);
+    return piano === 'xy' ? [cx + c, cy + s, cz] : [cx, cy + s, cz + c];
+  });
+  function tronco(L, y0, y1, r0, r1, n = 12, verticali = 6) {          // tronco di cono (o cilindro)
+    const a = anello(y0, r0, n), b = anello(y1, r1, n);
+    poli(L, a, true); poli(L, b, true);
+    for (let i = 0; i < n; i += n / verticali) seg(L, a[i | 0], b[i | 0]);
+  }
+  function sfera(L, cx, cy, cz, r) { poli(L, anello(cy, r, 14, cx, cz), true); poli(L, cerchioV(cx, cy, cz, r, 'xy'), true); poli(L, cerchioV(cx, cy, cz, r, 'yz'), true); }
+  function scatola(L, x0, x1, y0, y1, z0, z1) {
+    const v = [[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1]];
+    [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].forEach(([a, b]) => seg(L, v[a], v[b]));
+  }
+  function lanterna(L, y0, h, rb, rt, appesa, ox = 0) {               // lanterna a tronco di piramide con tetto
+    const q = (y, r) => [[ox - r, y, -r], [ox + r, y, -r], [ox + r, y, r], [ox - r, y, r]];
+    const a = q(y0, rb), b = q(y0 + h, rt), c = q(y0 + h + .03, rt * 1.15);
+    poli(L, a, true); poli(L, b, true); poli(L, c, true);
+    for (let i = 0; i < 4; i++) { seg(L, a[i], b[i]); seg(L, b[i], c[i]); seg(L, c[i], [ox, y0 + h + .13, 0]); }
+    seg(L, [ox, y0 + h + .13, 0], [ox, y0 + h + .19, 0]);
+    if (appesa) seg(L, [ox, y0 + h + .19, 0], [ox, y0 + h + .26, 0]);
+  }
+  function bezier(p0, p1, p2, n = 10) { return Array.from({ length:n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return p0.map((_, k) => u * u * p0[k] + 2 * u * t * p1[k] + t * t * p2[k]); }); }
+  function voluta(L, cx, cy, r, giri = 1.6) {                        // ricciolo in ferro battuto (piano xy)
+    const n = 22, pts = Array.from({ length:n + 1 }, (_, i) => { const t = i / n, a = t * giri * T, rr = r * (1 - t * .8); return [cx + rr * Math.cos(a), cy + rr * Math.sin(a), 0]; });
+    poli(L, pts, false);
+  }
+
+  const m = {};
+  { const L = m.lampione = [];                                       // lampione su palo
+    tronco(L, 0, .14, .12, .1); tronco(L, .14, .22, .08, .055); tronco(L, .22, .95, .035, .025, 10, 4);
+    poli(L, anello(.5, .045), true); poli(L, anello(.95, .06), true);
+    lanterna(L, 1.0, .17, .055, .1); }
+  { const L = m.mensola = [];                                        // lampione a mensola su muro
+    scatola(L, -.03, 0, .55, 1.05, -.09, .09);
+    seg(L, [0, .95, 0], [.48, .95, 0]); poli(L, bezier([0, .66, 0], [.18, .7, 0], [.36, .95, 0]), false);
+    voluta(L, .14, .82, .07); voluta(L, .3, .88, .045);
+    lanterna(L, .53, .17, .055, .1, true, .46); }
+  { const L = m.candelabro = [];                                     // candelabro in ghisa a due bracci
+    tronco(L, 0, .1, .2, .19); tronco(L, .1, .26, .15, .09); tronco(L, .26, .34, .08, .06);
+    tronco(L, .34, 1.1, .04, .03, 10, 4); poli(L, anello(.6, .055), true); poli(L, anello(.85, .05), true);
+    for (const s of [-1, 1]) { poli(L, bezier([0, 1.02, 0], [s * .3, 1.0, 0], [s * .3, 1.22, 0]), false); voluta(L, s * .12, 1.06, .04); sfera(L, s * .3, 1.31, 0, .08); }
+    sfera(L, 0, 1.2, 0, .07); seg(L, [0, 1.1, 0], [0, 1.13, 0]); }
+  { const L = m.chiusino = [];                                       // chiusino a griglia, a terra
+    const s = .38; poli(L, [[-s,.01,-s],[s,.01,-s],[s,.01,s],[-s,.01,s]], true);
+    const t = .33; poli(L, [[-t,.02,-t],[t,.02,-t],[t,.02,t],[-t,.02,t]], true);
+    for (let i = 1; i < 6; i++) { const v = -t + i * t / 3; seg(L, [v, .02, -t], [v, .02, t]); seg(L, [-t, .02, v], [t, .02, v]); } }
+  { const L = m.grata = [];                                          // finestra con grata a losanghe
+    const w = .32, y0 = .25, y1 = 1.1;
+    scatola(L, -w - .06, w + .06, y0 - .06, y0, -.05, .05);
+    poli(L, [[-w, y0, 0], [w, y0, 0], [w, y1, 0], [-w, y1, 0]], true);
+    for (let k = -5; k <= 5; k++) {                                   // diagonali ritagliate nel riquadro
+      const d = k * .16;
+      for (const s of [1, -1]) {
+        const pts = [];
+        for (const x of [-w, w]) { const y = y0 + (x * s - d) + w; if (y >= y0 && y <= y1) pts.push([x, y, 0]); }
+        for (const y of [y0, y1]) { const x = s * (y - y0 - w + d); if (x >= -w && x <= w) pts.push([x, y, 0]); }
+        if (pts.length >= 2) seg(L, pts[0], pts[1]);
+      }
+    } }
+  { const L = m.fontanella = [];                                     // fontanella in pietra con due vasche
+    scatola(L, -.1, .1, 0, .75, -.1, .1); scatola(L, -.13, .13, .75, .8, -.13, .13);
+    poli(L, cerchioV(0, .58, .1, .05, 'xy'), true);
+    for (const s of [-1, 1]) {
+      const arco = Array.from({ length:9 }, (_, i) => { const a = Math.PI + i / 8 * Math.PI; return [s * (.1 + .14 + .14 * Math.cos(a)), .32 + .1 * Math.sin(a) * .9, 0]; });
+      poli(L, arco, false); poli(L, anello(.32, .14, 12, s * .24, 0), true);
+    }
+    seg(L, [0, .55, .1], [0, .5, .18]); }
+  { const L = m.chiosco = [];                                        // chiosco liberty ottagonale
+    const r = .34, a = anello(0, r, 8, 0, 0, Math.PI / 8), b = anello(.12, r, 8, 0, 0, Math.PI / 8), c = anello(.85, r, 8, 0, 0, Math.PI / 8);
+    poli(L, a, true); poli(L, b, true); poli(L, c, true); a.forEach((p, i) => seg(L, p, c[i]));
+    const t1 = anello(.9, .5, 8, 0, 0, Math.PI / 8), t2 = anello(1.02, .24, 8, 0, 0, Math.PI / 8), t3 = anello(1.1, .26, 8, 0, 0, Math.PI / 8);
+    poli(L, t1, true); poli(L, t2, true); poli(L, t3, true);
+    c.forEach((p, i) => { seg(L, p, t1[i]); seg(L, t1[i], t2[i]); seg(L, t3[i], [0, 1.32, 0]); });
+    seg(L, [0, 1.32, 0], [0, 1.42, 0]); poli(L, [[-.2, .55, -r * .93], [.2, .55, -r * .93], [.2, .75, -r * .93], [-.2, .75, -r * .93]], true); }
+  { const L = m.dissuasore = [];                                     // dissuasori (paracarri)
+    for (const x of [-.18, .18]) {
+      const n = 10, t = (y0, y1, r0, r1) => { const A = anello(y0, r0, n, x), B = anello(y1, r1, n, x); poli(L, A, true); poli(L, B, true); for (let i = 0; i < n; i += 2) seg(L, A[i], B[i]); };
+      t(0, .06, .08, .07); t(.06, .45, .05, .04); t(.45, .5, .055, .05); sfera(L, x, .55, 0, .045);
+    } }
+  { const L = m.cancellata = [];                                     // cancellata a lance
+    const w = .5;
+    for (const y of [.12, .7]) seg(L, [-w, y, 0], [w, y, 0]);
+    for (let i = 0; i <= 8; i++) {
+      const x = -w + i * w / 4; seg(L, [x, 0, 0], [x, .88, 0]);
+      poli(L, [[x, .98, 0], [x - .03, .9, 0], [x, .86, 0], [x + .03, .9, 0]], true);
+    }
+    scatola(L, -w - .07, -w - .01, 0, .95, -.03, .03); scatola(L, w + .01, w + .07, 0, .95, -.03, .03); }
+  return m;
+})();
+const PAVIMENTO = 1.22, ANELLO = 2.35, SCALA_MOD = .95;
+const SFONDO = (() => {
+  const nomi = ['lampione', 'grata', 'mensola', 'chiusino', 'candelabro', 'cancellata', 'fontanella', 'chiosco', 'dissuasore'];
+  return nomi.map((nome, i) => {
+    const a = i / nomi.length * Math.PI * 2 + .2, cx = ANELLO * Math.cos(a), cz = ANELLO * Math.sin(a);
+    const rot = -a + Math.PI / 2, c = Math.cos(rot), s = Math.sin(rot);   // ogni oggetto guarda il centro
+    const mondo = ([x, y, z]) => [cx + (x * c - z * s) * SCALA_MOD, PAVIMENTO - y * SCALA_MOD, cz + (x * s + z * c) * SCALA_MOD];
+    return { nome, cx, cz, segmenti:MODELLI[nome].map(q => [...mondo(q.slice(0, 3)), ...mondo(q.slice(3))]) };
+  });
+})();
+function disegnaSfondo() {
+  // pavimento: cerchi concentrici e raggi
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(42,152,169,.16)'; ctx.beginPath();
+  for (const r of [.9, 1.6, ANELLO]) for (let i = 0; i <= 72; i++) {
+    const a = i / 72 * Math.PI * 2, p = proietta(r * Math.cos(a), PAVIMENTO, r * Math.sin(a));
+    if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = i / 18 * Math.PI * 2, p = proietta(.9 * Math.cos(a), PAVIMENTO, .9 * Math.sin(a)), q = proietta(ANELLO * Math.cos(a), PAVIMENTO, ANELLO * Math.sin(a));
+    ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y);
+  }
+  ctx.stroke();
+  // modelli: visibili quando stanno dietro la nuvola, svaniscono mentre passano davanti
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const o of SFONDO) {
+    const z = ruota(o.cx, PAVIMENTO - .5, o.cz)[2];
+    const a = Math.max(0, Math.min(1, (.55 - z) / 1.5));
+    if (a < .02) continue;
+    const k = DIST / (DIST - z);
+    ctx.lineWidth = Math.max(.7, 1.2 * k * Math.sqrt(v3.zoom));
+    ctx.strokeStyle = `rgba(95,208,216,${(.36 * a).toFixed(3)})`;
+    ctx.beginPath();
+    for (const s of o.segmenti) { const p = proietta(s[0], s[1], s[2]), q = proietta(s[3], s[4], s[5]); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); }
+    ctx.stroke();
+  }
+}
+
 function disegna3d() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, innerWidth, innerHeight);
-  // cubo di riferimento: dà la profondità
-  const L = 1.12, v = [];
-  for (const x of [-L, L]) for (const y of [-L, L]) for (const z of [-L, L]) v.push(proietta(x, y, z));
-  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(42,152,169,.2)'; ctx.beginPath();
-  [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]].forEach(([a, b]) => { ctx.moveTo(v[a].x, v[a].y); ctx.lineTo(v[b].x, v[b].y); });
-  ctx.stroke();
+  disegnaSfondo();
 
   for (const p of punti) Object.assign(p, { s3:proietta(p.x3, -p.y3, p.z3) });
   const vic = new Set(selezionato ? selezionato.vicini : []);
@@ -532,19 +675,23 @@ function colpisci(x, y) {
 function mettiDavanti(p) {           // ruota la nuvola finché il punto è davanti, al centro
   const x = p.x3, y = -p.y3, z = p.z3, r = Math.hypot(x, z) || 1e-6;
   const aperta = $('#scheda').classList.contains('su'), largo = innerWidth >= 900;
-  meta3 = { yaw:Math.atan2(-x, z), pitch:Math.atan2(y, r), zoom:Math.max(v3.zoom, 1.9),
+  meta3 = { yaw:Math.atan2(-x, z), pitch:Math.atan2(y, r), zoom:Math.max(zoomUtente, 1.9),
             cx:aperta && largo ? (innerWidth - Math.min(innerWidth, 520)) / 4 - innerWidth / 2 : 0,
             cy:aperta && !largo ? innerHeight * .1 - innerHeight / 2 : 0 };
 }
-function vista3dIniziale() { meta3 = { yaw:v3.yaw, pitch:-.32, zoom:1, cx:0, cy:0 }; }
-function zoom3d(f) { const z = Math.max(.45, Math.min(7, (meta3 ? meta3.zoom : v3.zoom) * f)); if (meta3) meta3.zoom = z; else v3.zoom = z; ultimoTocco = performance.now(); }
+function vista3dIniziale() { meta3 = null; zoomUtente = 1; }
+function zoom3d(f) {
+  if (meta3) { meta3.zoom = Math.max(.45, Math.min(7, meta3.zoom * f)); return; }
+  zoomUtente = Math.max(.45, Math.min(7, zoomUtente * f));
+  if (selezionato) v3.zoom = Math.max(.45, Math.min(7, v3.zoom * f));
+}
 
 function impostaModo(tre) {
   modo3d = tre && haDati3d();
   document.body.classList.toggle('modo3d', modo3d);
   $('#btn3d').setAttribute('aria-pressed', modo3d);
   $('#btn3d').dataset.tip = modo3d ? 'Passa alla mappa 2D' : 'Passa alla vista 3D';
-  $('#hint').textContent = modo3d ? 'Trascina per ruotare · rotella o + − per lo zoom · spazio per fermare la rotazione · clic su una foto per la scheda'
+  $('#hint').textContent = modo3d ? 'Trascina per ruotare: al rilascio torna in posizione e continua a girare · rotella o + − per lo zoom · clic su una foto per la scheda'
                                   : 'Trascina per spostarti · rotella o + − per lo zoom · clic su una foto per la scheda';
   $('#etichetta').hidden = true; sopra = null;
   history.replaceState(null, '', modo3d ? '#3d' : '#2d');
@@ -561,13 +708,13 @@ elVista.addEventListener('wheel', e => {
   const f = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018));
   if (modo3d) zoom3d(f); else zoomIn(f, e.clientX, e.clientY);
 }, { passive:false });
-const puntatori = new Map(); let trascinato = false, inizio = null;
+const puntatori = new Map(); let trascinato = false, inizio = null, velMis = 0, velMisP = 0;
 elVista.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   puntatori.set(e.pointerId, { x:e.clientX, y:e.clientY });
   trascinato = false; inizio = { x:e.clientX, y:e.clientY, vx:vista.x, vy:vista.y, d:distanza(), s:vista.s, c:centro(), yaw:v3.yaw, pitch:v3.pitch, zoom:v3.zoom };
   cancelAnimationFrame(animazione);
-  if (modo3d) { ultimoTocco = performance.now(); if (meta3 && !selezionato) meta3 = null; }
+  if (modo3d) { inizio.t = performance.now(); inizio.ux = e.clientX; inizio.uy = e.clientY; velMis = 0; velMisP = 0; }
 });
 elVista.addEventListener('pointermove', e => {
   if (!puntatori.has(e.pointerId)) {                      // solo passaggio del mouse
@@ -585,12 +732,16 @@ elVista.addEventListener('pointermove', e => {
     if (modo3d) {
       if (meta3) { meta3 = null; inizio.yaw = v3.yaw; inizio.pitch = v3.pitch; inizio.x = e.clientX; inizio.y = e.clientY; return; }
       v3.yaw = inizio.yaw + dx * .0085; v3.pitch = Math.max(-1.45, Math.min(1.45, inizio.pitch + dy * .0085));
-      ultimoTocco = performance.now();
+      // velocità del dito/mouse (media mobile), per lo slancio al rilascio
+      const ora = performance.now(), dtm = Math.max(1, ora - inizio.t) / 1000;
+      velMis += ((e.clientX - inizio.ux) * .0085 / dtm - velMis) * .35;
+      velMisP += ((e.clientY - inizio.uy) * .0085 / dtm - velMisP) * .35;
+      inizio.t = ora; inizio.ux = e.clientX; inizio.uy = e.clientY;
     } else { vista.x = inizio.vx + dx; vista.y = inizio.vy + dy; ridisegna(); }
   } else if (puntatori.size === 2) {
     trascinato = true;
     const c = centro(), k = distanza() / inizio.d;
-    if (modo3d) { meta3 = null; v3.zoom = Math.max(.45, Math.min(7, inizio.zoom * k)); ultimoTocco = performance.now(); return; }
+    if (modo3d) { meta3 = null; v3.zoom = zoomUtente = Math.max(.45, Math.min(7, inizio.zoom * k)); return; }
     const s = Math.max(vista.s0 * .5, Math.min(vista.s0 * 14, inizio.s * k)), kk = s / inizio.s;
     vista.s = s; vista.x = c.x - (inizio.c.x - inizio.vx) * kk; vista.y = c.y - (inizio.c.y - inizio.vy) * kk; ridisegna();
   }
@@ -598,7 +749,12 @@ elVista.addEventListener('pointermove', e => {
 const fine = e => {
   puntatori.delete(e.pointerId); elVista.classList.remove('trascina');
   if (puntatori.size === 1) { const [q] = puntatori.values(); inizio = { x:q.x, y:q.y, vx:vista.x, vy:vista.y, d:1, s:vista.s, c:q, yaw:v3.yaw, pitch:v3.pitch, zoom:v3.zoom }; }
-  if (modo3d) ultimoTocco = performance.now();
+  if (modo3d && trascinato && !puntatori.size) {
+    // al rilascio: lo slancio continua e sfuma nella rotazione, l'inclinazione torna alla base
+    const fermo = performance.now() - (inizio.t || 0) > 90;   // dito fermo prima di lasciare: niente slancio
+    velYaw = fermo ? crociera() : Math.max(-7, Math.min(7, velMis));
+    velPitch = fermo ? 0 : Math.max(-3, Math.min(3, velMisP));
+  }
   setTimeout(() => { if (!puntatori.size) trascinato = false; }, 0);
 };
 elVista.addEventListener('pointerup', fine); elVista.addEventListener('pointercancel', fine);
@@ -609,7 +765,7 @@ elVista.addEventListener('click', e => {
   if (e.target === elVista || e.target === elPunti || e.target === elLinee) chiudi();
 });
 elVista.addEventListener('dblclick', e => {
-  if (modo3d) { if (!colpisci(e.clientX, e.clientY)) zoom3d(1.8); return; }
+  if (modo3d) { if (!colpisci(e.clientX, e.clientY)) zoom3d(1.6); return; }
   if (e.target.closest('.punto')) return; zoomIn(2, e.clientX, e.clientY, true);
 });
 function distanza() { const [a, b] = [...puntatori.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 1; }
@@ -695,7 +851,7 @@ function chiudi() {
   if (!selezionato) return;
   selezionato = null; aggiornaStati();
   $('#scheda').classList.remove('su'); $('#scheda').setAttribute('aria-hidden', 'true'); $('#velo').classList.remove('attivo');
-  if (modo3d) { meta3 = { yaw:v3.yaw, pitch:v3.pitch, zoom:v3.zoom, cx:0, cy:0 }; ultimoTocco = performance.now(); }
+  if (modo3d) { meta3 = null; velYaw = 0; }   // riparte subito a girare e torna alla posizione base
 }
 $('#schSimili').onclick = e => { const b = e.target.closest('button'); if (b) apri(perId.get(b.dataset.id)); };
 $('#schChiudi').onclick = chiudi; $('#velo').onclick = chiudi;
@@ -765,8 +921,8 @@ addEventListener('keydown', e => {
   else if (e.key === '-') $('#zoomOut').click();
   else if (e.key === '0') $('#btnAdatta').click();
   else if (e.key === ' ' && modo3d) { e.preventDefault(); impostaGira(!gira); }
-  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && modo3d) { meta3 = null; v3.yaw += e.key === 'ArrowLeft' ? -.15 : .15; ultimoTocco = performance.now(); }
-  else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && modo3d) { meta3 = null; v3.pitch = Math.max(-1.45, Math.min(1.45, v3.pitch + (e.key === 'ArrowUp' ? -.12 : .12))); ultimoTocco = performance.now(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && modo3d) { meta3 = null; velYaw += e.key === 'ArrowLeft' ? -1.6 : 1.6; }
+  else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && modo3d) { meta3 = null; velPitch += e.key === 'ArrowUp' ? -1.2 : 1.2; }
   else if (e.key === '3') impostaModo(!modo3d);
 });
 </script>

@@ -3,6 +3,7 @@
 Una mappa t-SNE di 162 fotografie del centro storico di Palermo: lampioni, chiusini, grate, cancellate, fontanelle e chioschi.
 Ogni foto è un punto, e le foto che si somigliano finiscono vicine.
 La pagina si apre in **3D**: la nuvola gira da sola e si ruota trascinando. Il pulsante con il cubo passa alla mappa **2D**.
+Sullo sfondo girano i modelli 3D in wireframe degli oggetti dell'archivio: lampione, lampione a mensola, candelabro, chiusino, grata, fontanella, chiosco, dissuasori, cancellata.
 La pagina ha la stessa grafica della *Mappa storica di Palermo*.
 
 ```
@@ -43,8 +44,8 @@ IMMAGINI → EMBEDDING NUMERICI → t-SNE → MAPPA VISIVA → INTERPRETAZIONE C
 | Tasto 3 o pulsante cubo | passa al 2D | passa al 3D |
 | / | cerca | cerca |
 
-Dopo che hai girato la nuvola a mano, la rotazione automatica riparte da sola dopo un paio di secondi.
-Con una scheda aperta resta ferma.
+La nuvola non si ferma mai: quando la lasci dopo averla girata, continua con lo slancio del gesto, che sfuma nella rotazione automatica. L'inclinazione torna da sola alla posizione base.
+Con una scheda aperta la foto scelta resta davanti. Quando chiudi la scheda, la nuvola riprende subito a girare.
 Gli indirizzi `…/#2d` e `…/#3d` aprono direttamente una delle due viste.
 
 Il calcolo riparte da solo ogni volta che cambiano le foto, il database o lo script.
