@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mappa t-SNE · Arredo urbano di Palermo</title>
+<!--
+  MAPPA t-SNE
+  Mette questo file nella radice del repository, accanto alle cartelle:
+    01_immagini/                  -> IMG_0001.jpg ... IMG_0162.jpg
+    02_database/database_immagini.csv
+  Il calcolo avviene nel browser: aprire la pagina tramite GitHub Pages
+  (o un qualsiasi server locale). Aperta con doppio clic (file://) il browser
+  blocca la lettura dei pixel e il t-SNE non può partire.
+-->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js"></script>
+<style>
+  :root { --blu:#0b1224; --teal:#2a98a9; --teal2:#25aeb5; --chiaro:#e4f1f3; --scuro:#14262b;
+          --ft:Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif; }
+  html, body { margin:0; height:100%; background:var(--blu); font-family:Arial, sans-serif; overflow:hidden; color:var(--scuro); }
+
+  /* ===== AREA DELLA MAPPA ===== */
+  #vista { position:absolute; inset:0; cursor:grab; touch-action:none;
+           background:radial-gradient(circle at 50% 45%, #13203d 0, var(--blu) 70%); }
+  #vista.trascina { cursor:grabbing; }
+  #mondo { position:absolute; left:0; top:0; transform-origin:0 0; }
+  .nodo { position:absolute; width:var(--lato); height:var(--lato); margin:calc(var(--lato) / -2) 0 0 calc(var(--lato) / -2);
+          border-radius:7px; overflow:hidden; background:#1c2a47; box-shadow:0 0 0 2.5px var(--c), 0 3px 8px rgba(0,0,0,.45);
+          cursor:pointer; transition:opacity .3s ease, transform .18s ease, box-shadow .18s ease; }
+  .nodo img { width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; user-select:none; -webkit-user-drag:none; }
+  .nodo:hover, .nodo.sel { transform:scale(1.9); z-index:50; box-shadow:0 0 0 2px #fff, 0 0 0 5px var(--c), 0 8px 22px rgba(0,0,0,.6); }
+  .nodo.spento { opacity:.12; }
+  #mondo.anima .nodo { transition:left .7s cubic-bezier(.3,.8,.3,1), top .7s cubic-bezier(.3,.8,.3,1), opacity .3s ease, transform .18s ease, box-shadow .18s ease; }
+
+  /* ===== PANNELLO DI CONTROLLO ===== */
+  .card { position:absolute; z-index:1000; background:#fff; border-radius:14px; box-shadow:0 6px 22px rgba(0,0,0,.45); }
+  #controlli { top:20px; left:20px; width:290px; padding:16px 18px 18px; box-sizing:border-box; }
+  #controlli h1 { margin:0; font:400 34px/1 var(--ft); color:var(--teal); letter-spacing:.3px; }
+  #controlli h1::after { content:''; display:block; width:120px; height:3px; margin-top:6px; border-radius:2px; background:var(--teal); }
+  #controlli .sotto { margin:8px 0 12px; font-size:12.5px; line-height:1.35; color:#4c6268; }
+  .ctl { margin-top:11px; }
+  .ctl label { display:flex; justify-content:space-between; font:400 17px/1 var(--ft); color:var(--teal); margin-bottom:5px; }
+  .ctl label b { font-weight:400; color:var(--scuro); }
+  select, .btn { width:100%; height:34px; box-sizing:border-box; border:0; border-radius:7px; background:var(--chiaro); color:var(--scuro);
+                 font:400 16px var(--ft); padding:0 10px; cursor:pointer; outline:none; transition:background-color .2s ease, transform .15s ease; }
+  select:hover, .btn:hover { background:#d3eaee; }
+  select:focus-visible, .btn:focus-visible, input[type=range]:focus-visible { box-shadow:0 0 0 2px var(--teal); }
+  .btn.pieno { background:var(--teal); color:#fff; }
+  .btn.pieno:hover { background:#23818f; }
+  .btn:active { transform:scale(.97); }
+  .btn:disabled { opacity:.45; cursor:default; transform:none; }
+  .due { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; background:var(--chiaro); border-radius:7px; padding:3px; gap:3px; }
+  .seg button { height:28px; border:0; border-radius:5px; background:transparent; font:400 15px var(--ft); color:var(--teal); cursor:pointer; }
+  .seg button.on { background:var(--teal); color:#fff; }
+  input[type=range] { width:100%; accent-color:var(--teal); margin:2px 0 0; }
+  #stato { margin-top:14px; font-size:12.5px; line-height:1.35; color:#4c6268; min-height:17px; }
+  #stato.errore { color:#b3261e; font-weight:700; }
+  #barra { height:5px; border-radius:3px; background:var(--chiaro); overflow:hidden; margin-top:6px; }
+  #barra i { display:block; height:100%; width:0; background:var(--teal); transition:width .15s linear; }
+
+  /* ===== LEGENDA ===== */
+  #legenda { left:20px; bottom:20px; width:290px; padding:12px 14px; box-sizing:border-box; max-height:calc(100vh - 470px); overflow-y:auto; }
+  #legenda h2 { margin:0 0 6px; font:400 18px var(--ft); color:var(--teal); }
+  #legenda button { display:flex; align-items:center; gap:8px; width:100%; border:0; background:none; padding:4px 4px; border-radius:6px;
+                    font:13px Arial, sans-serif; color:var(--scuro); cursor:pointer; text-align:left; }
+  #legenda button:hover { background:var(--chiaro); }
+  #legenda button.spento { opacity:.35; }
+  #legenda .pt { width:11px; height:11px; border-radius:50%; flex:none; background:var(--c); }
+  #legenda .n { margin-left:auto; color:#7a8e93; font-size:12px; }
+
+  /* ===== SCHEDA IMMAGINE ===== */
+  #scheda { top:20px; right:20px; width:330px; max-height:calc(100vh - 40px); overflow-y:auto; box-sizing:border-box; padding:0 0 16px; }
+  #scheda[hidden] { display:none; }
+  #scheda img { width:100%; display:block; border-radius:14px 14px 0 0; background:#1c2a47; max-height:46vh; object-fit:cover; }
+  #scheda .dentro { padding:12px 18px 0; }
+  #scheda .cat { display:inline-block; padding:3px 9px; border-radius:20px; background:var(--c); color:#fff; font:400 14px var(--ft); letter-spacing:.3px; }
+  #scheda h3 { margin:9px 0 10px; font:700 17px/1.3 Arial, sans-serif; color:var(--scuro); }
+  #scheda dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; font-size:13px; }
+  #scheda dt { font:400 14px var(--ft); color:var(--teal); }
+  #scheda dd { margin:0; color:var(--scuro); }
+  #scheda .vicini { margin-top:12px; }
+  #scheda .vicini h4 { margin:0 0 6px; font:400 15px var(--ft); color:var(--teal); }
+  #scheda .vicini div { display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; }
+  #scheda .vicini img { aspect-ratio:1; border-radius:5px; cursor:pointer; max-height:none; box-shadow:0 0 0 2px var(--c); }
+  #chiudi { position:absolute; top:8px; right:8px; width:30px; height:30px; border:0; border-radius:50%; background:#fff; color:var(--teal);
+            font:700 18px/1 Arial, sans-serif; cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,.35); }
+  #scheda a { color:var(--teal); }
+
+  #suggerimento { position:absolute; right:20px; bottom:16px; z-index:900; color:#fff; font-size:12.5px; opacity:.75; text-shadow:0 0 4px #000; }
+  #etichetta { position:absolute; z-index:1100; pointer-events:none; background:#fff; color:var(--scuro); font-size:12.5px; padding:5px 9px; border-radius:7px;
+               box-shadow:0 2px 8px rgba(0,0,0,.4); max-width:260px; }
+  #etichetta[hidden] { display:none; }
+  @media (max-width:760px) {
+    #controlli, #legenda { width:calc(100vw - 40px); }
+    #legenda { display:none; }
+    #scheda { left:20px; width:auto; top:auto; bottom:20px; max-height:60vh; }
+  }
+</style>
+</head>
+<body>
+
+<div id="vista"><div id="mondo"></div></div>
+
+<section id="controlli" class="card">
+  <h1>Mappa t-SNE</h1>
+  <p class="sotto">Le foto vicine si somigliano: il t-SNE le dispone su un piano in base alle loro caratteristiche visive.</p>
+
+  <div class="ctl">
+    <label for="modo">Caratteristiche</label>
+    <select id="modo">
+      <option value="cnn">Rete neurale (MobileNet)</option>
+      <option value="colore">Colore e forma</option>
+    </select>
+  </div>
+  <div class="ctl">
+    <label for="perp">Perplessità <b id="perpVal">15</b></label>
+    <input type="range" id="perp" min="5" max="50" step="1" value="15">
+  </div>
+  <div class="ctl">
+    <label>Disposizione</label>
+    <div class="seg" role="group" aria-label="Disposizione">
+      <button id="libera" class="on" type="button">Libera</button>
+      <button id="griglia" type="button">Griglia</button>
+    </div>
+  </div>
+  <div class="due">
+    <button class="btn pieno" id="ricalcola" type="button">Ricalcola</button>
+    <button class="btn" id="esporta" type="button" disabled>Esporta CSV</button>
+  </div>
+  <div id="stato">Caricamento…</div>
+  <div id="barra"><i></i></div>
+</section>
+
+<section id="legenda" class="card" aria-label="Categorie"><h2>Categorie</h2><div id="voci"></div></section>
+
+<aside id="scheda" class="card" hidden aria-live="polite"></aside>
+<div id="etichetta" hidden></div>
+<div id="suggerimento">Trascina per spostarti · rotella per lo zoom · clic su una foto per i dettagli</div>
+
+<script>
+/* ================= CONFIGURAZIONE ================= */
+const CARTELLA_IMMAGINI = '01_immagini/';
+const DATABASE = '02_database/database_immagini.csv';
+const SEME = 42;                 // stesso seme -> stessa mappa a ogni apertura
+const ITERAZIONI = 1000;
+const LATO_FOTO = 64;            // lato delle miniature (px, a zoom 1)
+
+const COLORI = ['#44beda','#f2b134','#e2604f','#7bc96f','#b07fe0','#f28fb3','#5f8ff0','#e9e27a','#ff9f5a','#5fd3b3','#c9a27e','#a5b4c4','#ff6fa5','#9be15d'];
+
+/* ================= STATO ================= */
+const $ = s => document.querySelector(s);
+const vista = $('#vista'), mondo = $('#mondo');
+let righe = [], nodi = [], caratteristiche = {}, Y = null, posGriglia = null;
+let disposizione = 'libera', selezionato = null, catSpente = new Set(), coloreCat = {};
+let cam = { x:0, y:0, s:1 }, esecuzione = 0;
+
+/* ================= CSV ================= */
+function leggiCSV(testo) {
+  const out = []; let riga = [], campo = '', virg = false;
+  for (let i = 0; i < testo.length; i++) {
+    const c = testo[i];
+    if (virg) {
+      if (c === '"') { if (testo[i + 1] === '"') { campo += '"'; i++; } else virg = false; }
+      else campo += c;
+    } else if (c === '"') virg = true;
+    else if (c === ',') { riga.push(campo); campo = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && testo[i + 1] === '\n') i++;
+      riga.push(campo); campo = '';
+      if (riga.some(v => v !== '')) out.push(riga);
+      riga = [];
+    } else campo += c;
+  }
+  riga.push(campo); if (riga.some(v => v !== '')) out.push(riga);
+  const [testa, ...corpo] = out;
+  return corpo.map(r => Object.fromEntries(testa.map((k, j) => [k.trim(), (r[j] ?? '').trim()])));
+}
+
+/* ================= NUMERI CASUALI CON SEME ================= */
+function rng(seme) {
+  let a = seme >>> 0;
+  const u = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return { u, gauss: () => Math.sqrt(-2 * Math.log(u() + 1e-12)) * Math.cos(2 * Math.PI * u()) };
+}
+
+/* ================= CARATTERISTICHE DELLE IMMAGINI ================= */
+function caricaImmagine(src) {
+  return new Promise((ok, ko) => { const im = new Image(); im.decoding = 'async'; im.onload = () => ok(im); im.onerror = () => ko(new Error('Immagine non trovata: ' + src)); im.src = src; });
+}
+
+// Disegna l'immagine ritagliata al centro (quadrata) su una tela lato x lato
+function tela(im, lato) {
+  const c = document.createElement('canvas'); c.width = c.height = lato;
+  const g = c.getContext('2d', { willReadFrequently:true });
+  const m = Math.min(im.naturalWidth, im.naturalHeight);
+  g.drawImage(im, (im.naturalWidth - m) / 2, (im.naturalHeight - m) / 2, m, m, 0, 0, lato, lato);
+  return c;
+}
+
+let modelloCNN = null;
+async function caratteristicheCNN(im) {
+  if (!modelloCNN) modelloCNN = await mobilenet.load({ version:2, alpha:1.0 });
+  return tf.tidy(() => Array.from(modelloCNN.infer(tela(im, 224), true).dataSync()));
+}
+
+// Descrittore "fatto a mano": istogramma colore HSV + istogramma dei gradienti (forma) + miniatura in grigi
+function caratteristicheColore(im) {
+  const L = 64, c = tela(im, L), d = c.getContext('2d').getImageData(0, 0, L, L).data;
+  const hsv = new Float32Array(8 * 3 * 3), grigio = new Float32Array(L * L);
+  for (let p = 0, i = 0; p < L * L; p++, i += 4) {
+    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), df = mx - mn;
+    let h = 0;
+    if (df > 0) h = mx === r ? ((g - b) / df + 6) % 6 : mx === g ? (b - r) / df + 2 : (r - g) / df + 4;
+    const s = mx ? df / mx : 0;
+    hsv[Math.min(7, h / 6 * 8 | 0) * 9 + Math.min(2, s * 3 | 0) * 3 + Math.min(2, mx * 3 | 0)]++;
+    grigio[p] = .299 * r + .587 * g + .114 * b;
+  }
+  const G = 4, B = 9, hog = new Float32Array(G * G * B), cel = L / G;
+  for (let y = 1; y < L - 1; y++) for (let x = 1; x < L - 1; x++) {
+    const gx = grigio[y * L + x + 1] - grigio[y * L + x - 1], gy = grigio[(y + 1) * L + x] - grigio[(y - 1) * L + x];
+    const mag = Math.hypot(gx, gy), ang = (Math.atan2(gy, gx) + Math.PI) % Math.PI;
+    hog[((y / cel | 0) * G + (x / cel | 0)) * B + Math.min(B - 1, ang / Math.PI * B | 0)] += mag;
+  }
+  const mini = [];
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    let s = 0; for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) s += grigio[(y * 4 + j) * L + x * 4 + k];
+    mini.push(s / 16);
+  }
+  // ogni blocco normalizzato e pesato
+  return [...norma(hsv, 1.0), ...norma(hog, 1.0), ...norma(centra(mini), .6)];
+}
+function centra(v) { const m = v.reduce((a, b) => a + b, 0) / v.length; return v.map(x => x - m); }
+function norma(v, peso) { let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s) || 1; return Array.from(v, x => x / s * peso); }
+
+/* ================= t-SNE (esatto, adatto a poche centinaia di immagini) ================= */
+function distanze(X) {
+  const n = X.length, D = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    let s = 0; const a = X[i], b = X[j];
+    for (let k = 0; k < a.length; k++) { const t = a[k] - b[k]; s += t * t; }
+    D[i * n + j] = D[j * n + i] = s;
+  }
+  return D;
+}
+
+function probabilita(D, n, perp) {
+  const P = new Float64Array(n * n), Hobj = Math.log(perp);
+  for (let i = 0; i < n; i++) {
+    let beta = 1, lo = -Infinity, hi = Infinity;
+    // scala le distanze della riga per stabilità
+    let med = 0; for (let j = 0; j < n; j++) if (j !== i) med += D[i * n + j]; med /= (n - 1) || 1;
+    for (let it = 0; it < 60; it++) {
+      let somma = 0, H = 0;
+      for (let j = 0; j < n; j++) {
+        const p = j === i ? 0 : Math.exp(-D[i * n + j] / med * beta);
+        P[i * n + j] = p; somma += p;
+      }
+      somma = somma || 1e-12;
+      for (let j = 0; j < n; j++) { const p = P[i * n + j] / somma; P[i * n + j] = p; if (p > 1e-12) H -= p * Math.log(p); }
+      if (Math.abs(H - Hobj) < 1e-5) break;
+      if (H > Hobj) { lo = beta; beta = hi === Infinity ? beta * 2 : (beta + hi) / 2; }
+      else { hi = beta; beta = lo === -Infinity ? beta / 2 : (beta + lo) / 2; }
+    }
+  }
+  const S = new Float64Array(n * n);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) S[i * n + j] = Math.max((P[i * n + j] + P[j * n + i]) / (2 * n), 1e-12);
+  return S;
+}
+
+function* tsne(X, perp) {
+  const n = X.length, P = probabilita(distanze(X), n, Math.min(perp, (n - 1) / 3));
+  const R = rng(SEME), Yt = new Float64Array(n * 2), vel = new Float64Array(n * 2), guad = new Float64Array(n * 2).fill(1);
+  for (let i = 0; i < n * 2; i++) Yt[i] = R.gauss() * 1e-4;
+  const eta = Math.max(n / 12 / 4, 50) * 2, num = new Float64Array(n * n), grad = new Float64Array(n * 2);
+  for (let it = 0; it < ITERAZIONI; it++) {
+    const esag = it < 250 ? 12 : 1, mom = it < 250 ? .5 : .8;
+    let Z = 0;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const dx = Yt[2 * i] - Yt[2 * j], dy = Yt[2 * i + 1] - Yt[2 * j + 1], q = 1 / (1 + dx * dx + dy * dy);
+      num[i * n + j] = num[j * n + i] = q; Z += 2 * q;
+    }
+    grad.fill(0);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const q = num[i * n + j], m = (esag * P[i * n + j] - q / Z) * q;
+      grad[2 * i] += 4 * m * (Yt[2 * i] - Yt[2 * j]); grad[2 * i + 1] += 4 * m * (Yt[2 * i + 1] - Yt[2 * j + 1]);
+    }
+    let mx = 0, my = 0;
+    for (let k = 0; k < n * 2; k++) {
+      guad[k] = Math.sign(grad[k]) !== Math.sign(vel[k]) ? guad[k] + .2 : Math.max(guad[k] * .8, .01);
+      vel[k] = mom * vel[k] - eta * guad[k] * grad[k];
+      Yt[k] += vel[k];
+    }
+    for (let i = 0; i < n; i++) { mx += Yt[2 * i]; my += Yt[2 * i + 1]; }
+    mx /= n; my /= n; for (let i = 0; i < n; i++) { Yt[2 * i] -= mx; Yt[2 * i + 1] -= my; }
+    yield { it, Y:Yt };
+  }
+}
+
+/* ================= DISPOSIZIONE ================= */
+const MONDO_W = 1600, MONDO_H = 1000;
+
+function normalizza(Yt) {
+  const n = Yt.length / 2; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) { x0 = Math.min(x0, Yt[2 * i]); x1 = Math.max(x1, Yt[2 * i]); y0 = Math.min(y0, Yt[2 * i + 1]); y1 = Math.max(y1, Yt[2 * i + 1]); }
+  const s = Math.min(MONDO_W / ((x1 - x0) || 1), MONDO_H / ((y1 - y0) || 1));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, out = [];
+  for (let i = 0; i < n; i++) out.push([MONDO_W / 2 + (Yt[2 * i] - cx) * s, MONDO_H / 2 + (Yt[2 * i + 1] - cy) * s]);
+  return out;
+}
+
+// "Griglia": ogni foto va nella cella libera più vicina alla sua posizione t-SNE
+function aGriglia(pos) {
+  const n = pos.length, col = Math.ceil(Math.sqrt(n * MONDO_W / MONDO_H * 1.15)), rig = Math.ceil(n * 1.15 / col);
+  const pw = MONDO_W / (col - 1 || 1), ph = MONDO_H / (rig - 1 || 1), occ = new Uint8Array(col * rig), out = new Array(n);
+  const cx = MONDO_W / 2, cy = MONDO_H / 2;
+  const ordine = pos.map((p, i) => i).sort((a, b) => Math.hypot(pos[a][0] - cx, pos[a][1] - cy) - Math.hypot(pos[b][0] - cx, pos[b][1] - cy));
+  for (const i of ordine) {
+    let best = -1, bd = Infinity;
+    for (let c = 0; c < col * rig; c++) {
+      if (occ[c]) continue;
+      const d = (c % col * pw - pos[i][0]) ** 2 + ((c / col | 0) * ph - pos[i][1]) ** 2;
+      if (d < bd) { bd = d; best = c; }
+    }
+    occ[best] = 1; out[i] = [best % col * pw, (best / col | 0) * ph];
+  }
+  return out;
+}
+
+function posiziona(pos) {
+  nodi.forEach((el, i) => { el.style.left = pos[i][0] + 'px'; el.style.top = pos[i][1] + 'px'; });
+}
+function posizioniCorrenti() {
+  if (!Y) return null;
+  const libere = normalizza(Y);
+  if (disposizione === 'libera') return libere;
+  return posGriglia ||= aGriglia(libere);
+}
+function aggiornaVista(anima) {
+  const p = posizioniCorrenti(); if (!p) return;
+  mondo.classList.toggle('anima', !!anima);
+  posiziona(p);
+}
+
+/* ================= CAMERA (pan e zoom) ================= */
+function applicaCamera() {
+  mondo.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.s})`;
+  mondo.style.setProperty('--lato', LATO_FOTO / Math.sqrt(cam.s) + 'px'); // le foto crescono meno dello zoom: si separano
+}
+function inquadra() {
+  const sx = innerWidth > 760 ? 330 : 20, dx = selezionato !== null && innerWidth > 760 ? 370 : 20;
+  const w = innerWidth - sx - dx - 60, h = innerHeight - 100;
+  cam.s = Math.min(w / MONDO_W, h / MONDO_H);
+  cam.x = sx + 30 + (w - MONDO_W * cam.s) / 2; cam.y = 50 + (h - MONDO_H * cam.s) / 2;
+  applicaCamera();
+}
+let presa = null;
+vista.addEventListener('pointerdown', e => {
+  if (e.target.closest('.nodo')) return;
+  presa = { x:e.clientX, y:e.clientY, cx:cam.x, cy:cam.y, mosso:false }; vista.setPointerCapture(e.pointerId); vista.classList.add('trascina');
+});
+vista.addEventListener('pointermove', e => {
+  if (!presa) return;
+  if (Math.abs(e.clientX - presa.x) + Math.abs(e.clientY - presa.y) > 3) presa.mosso = true;
+  cam.x = presa.cx + e.clientX - presa.x; cam.y = presa.cy + e.clientY - presa.y; applicaCamera();
+});
+vista.addEventListener('pointerup', e => {
+  if (presa && !presa.mosso && !e.target.closest('.nodo')) chiudiScheda();
+  presa = null; vista.classList.remove('trascina');
+});
+vista.addEventListener('wheel', e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), s = Math.min(8, Math.max(.15, cam.s * f)), k = s / cam.s;
+  cam.x = e.clientX - (e.clientX - cam.x) * k; cam.y = e.clientY - (e.clientY - cam.y) * k; cam.s = s; applicaCamera();
+}, { passive:false });
+addEventListener('resize', inquadra);
+
+/* ================= INTERFACCIA ================= */
+function stato(testo, frazione, errore) {
+  const s = $('#stato'); s.textContent = testo; s.classList.toggle('errore', !!errore);
+  if (frazione != null) $('#barra i').style.width = Math.round(frazione * 100) + '%';
+}
+
+function costruisciNodi() {
+  const cats = [...new Set(righe.map(r => r.category || '—'))];
+  cats.forEach((c, i) => coloreCat[c] = COLORI[i % COLORI.length]);
+  mondo.innerHTML = '';
+  nodi = righe.map((r, i) => {
+    const el = document.createElement('div');
+    el.className = 'nodo'; el.style.setProperty('--c', coloreCat[r.category || '—']);
+    el.style.left = MONDO_W / 2 + 'px'; el.style.top = MONDO_H / 2 + 'px';
+    el.setAttribute('role', 'button'); el.tabIndex = 0; el.setAttribute('aria-label', r.subject);
+    const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; im.src = CARTELLA_IMMAGINI + r.filename;
+    el.appendChild(im);
+    el.addEventListener('click', () => apriScheda(i));
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); apriScheda(i); } });
+    el.addEventListener('pointerenter', e => mostraEtichetta(i, e));
+    el.addEventListener('pointermove', e => mostraEtichetta(i, e));
+    el.addEventListener('pointerleave', () => $('#etichetta').hidden = true);
+    mondo.appendChild(el);
+    return el;
+  });
+  const conta = {}; righe.forEach(r => conta[r.category || '—'] = (conta[r.category || '—'] || 0) + 1);
+  $('#voci').innerHTML = '';
+  cats.sort((a, b) => conta[b] - conta[a]).forEach(c => {
+    const b = document.createElement('button'); b.type = 'button'; b.style.setProperty('--c', coloreCat[c]);
+    b.innerHTML = `<span class="pt"></span><span></span><span class="n">${conta[c]}</span>`; b.children[1].textContent = c;
+    b.title = 'Clic: mostra/nascondi · doppio clic: solo questa';
+    b.addEventListener('click', () => { catSpente.has(c) ? catSpente.delete(c) : catSpente.add(c); aggiornaFiltro(); });
+    b.addEventListener('dblclick', () => { catSpente = new Set(cats.filter(x => x !== c)); aggiornaFiltro(); });
+    b.dataset.cat = c; $('#voci').appendChild(b);
+  });
+}
+function aggiornaFiltro() {
+  nodi.forEach((el, i) => el.classList.toggle('spento', catSpente.has(righe[i].category || '—')));
+  document.querySelectorAll('#voci button').forEach(b => b.classList.toggle('spento', catSpente.has(b.dataset.cat)));
+}
+
+function mostraEtichetta(i, e) {
+  const t = $('#etichetta'); t.hidden = false; t.textContent = `${righe[i].id} · ${righe[i].subject}`;
+  t.style.left = Math.min(e.clientX + 14, innerWidth - t.offsetWidth - 10) + 'px'; t.style.top = (e.clientY + 16) + 'px';
+}
+
+function vicini(i, k) {
+  if (!Y) return [];
+  const n = righe.length, d = [];
+  for (let j = 0; j < n; j++) if (j !== i) d.push([j, (Y[2 * i] - Y[2 * j]) ** 2 + (Y[2 * i + 1] - Y[2 * j + 1]) ** 2]);
+  return d.sort((a, b) => a[1] - b[1]).slice(0, k).map(x => x[0]);
+}
+
+function apriScheda(i) {
+  if (selezionato !== null) nodi[selezionato].classList.remove('sel');
+  selezionato = i; nodi[i].classList.add('sel');
+  const r = righe[i], s = $('#scheda'), c = coloreCat[r.category || '—'];
+  s.style.setProperty('--c', c); s.hidden = false; s.innerHTML = '';
+  const esc = v => String(v).replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+  const campi = [['ID', r.id], ['Data', [r.data, r.ora].filter(Boolean).join(' · ')], ['Luogo', r.luogo], ['Dispositivo', r.dispositivo],
+                 ['Originale', r.file_originale], ['Note', r.notes], ['Fonte', r.source]].filter(x => x[1]);
+  const osm = r.lat && r.lon ? `<dt>Posizione</dt><dd><a href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(r.lat)}&mlon=${encodeURIComponent(r.lon)}#map=19/${encodeURIComponent(r.lat)}/${encodeURIComponent(r.lon)}" target="_blank" rel="noopener">${esc(r.lat)}, ${esc(r.lon)}</a></dd>` : '';
+  s.innerHTML = `<button id="chiudi" type="button" aria-label="Chiudi">×</button>
+    <img src="${esc(CARTELLA_IMMAGINI + r.filename)}" alt="${esc(r.subject)}">
+    <div class="dentro"><span class="cat">${esc(r.category)}</span><h3>${esc(r.subject)}</h3>
+    <dl>${campi.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}${osm}</dl>
+    <div class="vicini"><h4>Le più simili</h4><div></div></div></div>`;
+  const box = s.querySelector('.vicini div');
+  vicini(i, 10).forEach(j => {
+    const im = document.createElement('img'); im.src = CARTELLA_IMMAGINI + righe[j].filename; im.alt = righe[j].subject; im.title = righe[j].subject;
+    im.style.setProperty('--c', coloreCat[righe[j].category || '—']); im.addEventListener('click', () => apriScheda(j)); box.appendChild(im);
+  });
+  $('#chiudi').addEventListener('click', chiudiScheda);
+}
+function chiudiScheda() {
+  if (selezionato !== null) nodi[selezionato].classList.remove('sel');
+  selezionato = null; $('#scheda').hidden = true;
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') chiudiScheda(); });
+
+/* ================= CALCOLO ================= */
+async function estraiCaratteristiche(modo, mio) {
+  if (caratteristiche[modo]) return caratteristiche[modo];
+  const X = [], n = righe.length;
+  for (let i = 0; i < n; i++) {
+    if (mio !== esecuzione) return null;
+    const im = await caricaImmagine(CARTELLA_IMMAGINI + righe[i].filename);
+    try { X.push(modo === 'cnn' ? await caratteristicheCNN(im) : caratteristicheColore(im)); }
+    catch (err) {
+      if (err && err.name === 'SecurityError') throw new Error('Il browser blocca la lettura dei pixel: apri la pagina tramite GitHub Pages o un server locale, non con doppio clic sul file.');
+      throw err;
+    }
+    stato(`Analisi delle immagini ${i + 1}/${n}${modo === 'cnn' ? ' (rete neurale)' : ''}…`, (i + 1) / n * .5);
+    if (i % 4 === 3) await new Promise(r => setTimeout(r));
+  }
+  return caratteristiche[modo] = X;
+}
+
+async function calcola() {
+  const mio = ++esecuzione, modo = $('#modo').value, perp = +$('#perp').value;
+  $('#esporta').disabled = true; posGriglia = null;
+  const chiave = `tsne:v1:${modo}:${perp}:${righe.map(r => r.id).join(',').length}:${righe.length}`;
+  try {
+    const salvato = sessionStorage.getItem(chiave);
+    if (salvato) { Y = Float64Array.from(JSON.parse(salvato)); aggiornaVista(true); fine(modo, perp); return; }
+  } catch {}
+  let X;
+  try {
+    if (modo === 'cnn' && !window.mobilenet) throw new Error('Libreria MobileNet non disponibile');
+    stato(modo === 'cnn' ? 'Caricamento della rete neurale…' : 'Analisi delle immagini…', 0);
+    X = await estraiCaratteristiche(modo, mio);
+  } catch (err) {
+    if (mio !== esecuzione) return;
+    if (modo === 'cnn' && !/pixel/.test(err.message)) {
+      console.warn(err); $('#modo').value = 'colore';
+      stato('Rete neurale non raggiungibile: uso “Colore e forma”.', 0);
+      await new Promise(r => setTimeout(r, 900)); return calcola();
+    }
+    stato(err.message, 0, true); return;
+  }
+  if (!X || mio !== esecuzione) return;
+  const gen = tsne(X, perp);
+  await new Promise(fatto => {
+    const passo = () => {
+      if (mio !== esecuzione) return fatto();
+      let r; for (let k = 0; k < 8; k++) { r = gen.next(); if (r.done) break; }
+      if (r.value) { Y = r.value.Y; mondo.classList.remove('anima'); posiziona(normalizza(Y)); stato(`t-SNE: iterazione ${r.value.it + 1}/${ITERAZIONI}`, .5 + (r.value.it + 1) / ITERAZIONI * .5); }
+      if (r.done) return fatto();
+      requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  });
+  if (mio !== esecuzione) return;
+  Y = Float64Array.from(Y);
+  try { sessionStorage.setItem(chiave, JSON.stringify(Array.from(Y))); } catch {}
+  if (disposizione === 'griglia') aggiornaVista(true);
+  fine(modo, perp);
+}
+function fine(modo, perp) {
+  stato(`${righe.length} immagini · ${modo === 'cnn' ? 'rete neurale' : 'colore e forma'} · perplessità ${perp}`, 1);
+  $('#esporta').disabled = false;
+}
+
+function esporta() {
+  const libere = normalizza(Y), gr = aGriglia(libere);
+  const q = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const testa = ['id', 'filename', 'category', 'tsne_x', 'tsne_y', 'griglia_x', 'griglia_y'];
+  const corpo = righe.map((r, i) => [r.id, r.filename, r.category, (libere[i][0] / MONDO_W).toFixed(5), (libere[i][1] / MONDO_H).toFixed(5),
+                                    (gr[i][0] / MONDO_W).toFixed(5), (gr[i][1] / MONDO_H).toFixed(5)].map(x => q(String(x))).join(','));
+  const blob = new Blob([[testa.join(','), ...corpo].join('\n') + '\n'], { type:'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `tsne_coordinate_${$('#modo').value}_p${$('#perp').value}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ================= AVVIO ================= */
+$('#perp').addEventListener('input', e => $('#perpVal').textContent = e.target.value);
+$('#perp').addEventListener('change', calcola);
+$('#modo').addEventListener('change', calcola);
+$('#ricalcola').addEventListener('click', () => { try { sessionStorage.clear(); } catch {} calcola(); });
+$('#esporta').addEventListener('click', esporta);
+for (const [id, val] of [['#libera', 'libera'], ['#griglia', 'griglia']])
+  $(id).addEventListener('click', () => {
+    disposizione = val; $('#libera').classList.toggle('on', val === 'libera'); $('#griglia').classList.toggle('on', val === 'griglia');
+    aggiornaVista(true);
+  });
+
+(async () => {
+  try {
+    const r = await fetch(DATABASE); if (!r.ok) throw new Error();
+    righe = leggiCSV(await r.text()).filter(x => x.filename);
+  } catch {
+    stato(`Impossibile leggere ${DATABASE}. Apri la pagina da GitHub Pages o da un server locale.`, 0, true); return;
+  }
+  costruisciNodi(); inquadra(); calcola();
+})();
+</script>
+</body>
+</html>
