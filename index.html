@@ -23,6 +23,10 @@
   #vista::before { content:''; position:absolute; inset:0; pointer-events:none; opacity:.5;
                    background-image:radial-gradient(rgba(42,152,169,.22) 1px, transparent 1.4px); background-size:var(--griglia, 40px) var(--griglia, 40px);
                    background-position:var(--gx, 0) var(--gy, 0); }
+  #tela { position:absolute; inset:0; width:100%; height:100%; display:none; }
+  body.modo3d #tela { display:block; }
+  body.modo3d #punti, body.modo3d #linee { display:none; }
+  body.modo3d #vista::before { opacity:.25; }
   #linee { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
   #linee line { stroke:#25aeb5; stroke-width:2; stroke-dasharray:5 6; stroke-linecap:round; opacity:.9; animation:linea .5s ease both; }
   @keyframes linea { from { opacity:0; } to { opacity:.9; } }
@@ -69,6 +73,12 @@
   .ctrl[aria-pressed="true"] { background:#fff; color:#2a98a9; }
   #btnAdatta { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px); }
   #btnColori { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + var(--zh) * 141.07 / 126.08 + 8px); }
+  #btn3d { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + (var(--zh) * 141.07 / 126.08 + 8px) * 2 + 4px); font:400 17px var(--ft); letter-spacing:.02em; }
+  #btnGira { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + (var(--zh) * 141.07 / 126.08 + 8px) * 3 + 4px); display:none; }
+  body.modo3d #btnGira { display:grid; }
+  #btnGira .icona-pausa { display:none; } #btnGira[aria-pressed="true"] .icona-pausa { display:block; } #btnGira[aria-pressed="true"] .icona-play { display:none; }
+  #btn3d[aria-pressed="true"] .cubo { animation:cuboGira 4s linear infinite; transform-origin:12px 12px; }
+  @keyframes cuboGira { to { transform:rotate(360deg); } }
   .ctrl::after { content:attr(data-tip); position:absolute; top:calc(100% + 8px); left:50%; padding:5px 9px; border-radius:7px; background:#0b1224; color:#fff;
                  font:600 12px Arial, sans-serif; white-space:nowrap; pointer-events:none; opacity:0; transform:translate(-50%, -4px);
                  box-shadow:0 3px 10px rgba(0,0,0,.35); transition:opacity .18s ease, transform .22s cubic-bezier(.22,.84,.3,1); }
@@ -218,7 +228,9 @@
     #titolo { top:10px; right:10px; font-size:24px; padding:6px 10px 6px; border-radius:10px; }
     #titolo small { font-size:10px; }
     #titolo .prova { margin-left:5px; font-size:10px; vertical-align:2px; }
-    #ricerca { top:66px; width:calc(100vw - 20px); }
+    #btn3d { top:58px; left:10px; }
+    #btnGira { top:58px; left:calc(10px + var(--zh) * 141.07 / 126.08 + 8px); }
+    #ricerca { top:106px; width:calc(100vw - 20px); }
     #ricerca.attiva { width:calc(100vw - 20px); }
     #legenda { top:auto; bottom:12px; right:10px; width:200px; max-height:46vh; }
     #legenda:not(.aperta) #voci, #legenda:not(.aperta) #legTutte { display:none; }
@@ -233,13 +245,15 @@
 </head>
 <body>
 
-<div id="vista"><svg id="linee" aria-hidden="true"></svg><div id="punti"></div></div>
+<div id="vista"><canvas id="tela" aria-label="Mappa t-SNE in 3D"></canvas><svg id="linee" aria-hidden="true"></svg><div id="punti"></div></div>
 <div id="etichetta" hidden></div>
 <div id="stato">Caricamento della mappa…</div>
 
 <div id="zoom" role="group" aria-label="Zoom"><button id="zoomOut" type="button" aria-label="Riduci">−</button><button id="zoomIn" type="button" aria-label="Ingrandisci">+</button></div>
 <button id="btnAdatta" class="ctrl" type="button" aria-label="Mostra tutta la mappa" data-tip="Mostra tutto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15"/></svg></button>
 <button id="btnColori" class="ctrl" type="button" aria-pressed="true" aria-label="Colori delle categorie" data-tip="Colori delle categorie"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3.6"/><circle cx="16" cy="9" r="3.6"/><circle cx="12" cy="15.5" r="3.6"/></svg></button>
+<button id="btn3d" class="ctrl" type="button" aria-pressed="false" aria-label="Vista 3D" data-tip="Passa alla vista 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="cubo"><path d="M12 3.2l7.6 4.2v9.2L12 20.8l-7.6-4.2V7.4z"/><path d="M4.4 7.4L12 11.6l7.6-4.2M12 11.6v9.2"/></g></svg></button>
+<button id="btnGira" class="ctrl" type="button" aria-pressed="true" aria-label="Rotazione automatica" data-tip="Ferma la rotazione"><svg class="icona-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke-width="2.4"/></svg><svg class="icona-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
 
 <div id="ricerca" role="search">
   <div class="ric-campo">
@@ -344,6 +358,8 @@ function avvia(d) {
   $('#stato').hidden = true;
   costruisciLegenda(); costruisciInfo();
   adatta(false);
+  if (haDati3d()) { punti.forEach(preparaSprite); impostaModo(location.hash !== '#2d'); }
+  else $('#btn3d').hidden = true;
 }
 
 /* ---------- disegno ---------- */
@@ -401,56 +417,218 @@ function zoomIn(fattore, cx = innerWidth / 2, cy = innerHeight / 2, anima = fals
   if (anima) vaiA(obj); else { cancelAnimationFrame(animazione); Object.assign(vista, obj); ridisegna(); }
 }
 function centraSu(p, s = Math.max(vista.s, vista.s0 * 3)) {
-  // con la scheda aperta il punto va nella parte alta dello schermo
+  if (modo3d) { mettiDavanti(p); return; }
+  // con la scheda aperta il punto va a sinistra (schermo largo) o in alto (telefono)
   const aperta = $('#scheda').classList.contains('su'), largo = innerWidth >= 900;
   const cx = aperta && largo ? (innerWidth - Math.min(innerWidth, 520)) / 4 : innerWidth / 2;
   const cy = aperta && !largo ? innerHeight * .06 : innerHeight / 2;
   vaiA({ s, x:cx - p.mx * s, y:cy - p.my * s });
 }
 
-elVista.addEventListener('wheel', e => { e.preventDefault(); zoomIn(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018)), e.clientX, e.clientY); }, { passive:false });
+/* ===================================================================
+   VISTA 3D: t-SNE in tre dimensioni, gira da sola (un giro ogni 40 s)
+   e si ruota trascinando; rotella o due dita per lo zoom.
+   =================================================================== */
+const tela = $('#tela'), ctx = tela.getContext('2d');
+const GIRO = 40;                                   // secondi per un giro completo
+const v3 = { yaw:.6, pitch:-.32, zoom:1, cx:0, cy:0 }; // vista attuale
+let meta3 = null;                                  // vista verso cui ci si sta muovendo
+let modo3d = false, gira = true, ultimoTocco = 0, sopra = null, dpr = 1, ultimoT = 0, cicloAttivo = false;
+
+function haDati3d() { return punti.length && punti.every(p => isFinite(p.x3) && isFinite(p.y3) && isFinite(p.z3)); }
+function preparaSprite(p) {
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'); g.beginPath(); g.arc(64, 64, 64, 0, Math.PI * 2); g.clip();
+    const s = Math.min(img.width, img.height);
+    g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 128, 128);
+    p.spr = c;
+  };
+  img.src = CARTELLA_MINI + encodeURIComponent(p.filename);
+}
+function dimensionaTela() {
+  dpr = Math.min(2, devicePixelRatio || 1);
+  tela.width = Math.round(innerWidth * dpr); tela.height = Math.round(innerHeight * dpr);
+}
+function ruota(x, y, z) {            // yaw attorno all'asse verticale, poi pitch attorno all'orizzontale
+  const ca = Math.cos(v3.yaw), sa = Math.sin(v3.yaw), cb = Math.cos(v3.pitch), sb = Math.sin(v3.pitch);
+  const x1 = x * ca + z * sa, z1 = -x * sa + z * ca;
+  return [x1, y * cb - z1 * sb, y * sb + z1 * cb];
+}
+const DIST = 3.4;                    // distanza della camera (prospettiva)
+function proietta(x, y, z) {
+  const [a, b, c] = ruota(x, y, z), f = Math.min(innerWidth, innerHeight) * (innerWidth < 640 ? .46 : .4) * v3.zoom, k = DIST / (DIST - c);
+  return { x:innerWidth / 2 + v3.cx + a * f * k, y:innerHeight / 2 + v3.cy + b * f * k, z:c, k };
+}
+function raggio(k) { return Math.max(7, Math.min(70, (innerWidth < 640 ? 11 : 15) * Math.sqrt(v3.zoom) * k)); }
+
+function ciclo(t) {
+  if (!modo3d) { cicloAttivo = false; return; }
+  const dt = Math.min(.05, (t - (ultimoT || t)) / 1000); ultimoT = t;
+  const fermo = puntatori.size || selezionato || meta3 || t - ultimoTocco < 2500;
+  if (gira && !fermo) v3.yaw += dt * Math.PI * 2 / GIRO;
+  if (meta3) {                       // avvicinamento morbido alla vista scelta
+    const e = 1 - Math.pow(.0009, dt);
+    let dy = meta3.yaw - v3.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    v3.yaw += dy * e; v3.pitch += (meta3.pitch - v3.pitch) * e;
+    v3.zoom *= Math.pow(meta3.zoom / v3.zoom, e); v3.cx += (meta3.cx - v3.cx) * e; v3.cy += (meta3.cy - v3.cy) * e;
+    if (Math.abs(dy) < .002 && Math.abs(meta3.pitch - v3.pitch) < .002 && Math.abs(Math.log(meta3.zoom / v3.zoom)) < .003) meta3 = null;
+  }
+  disegna3d();
+  requestAnimationFrame(ciclo);
+}
+function avviaCiclo() { if (!cicloAttivo) { cicloAttivo = true; ultimoT = 0; requestAnimationFrame(ciclo); } }
+
+function disegna3d() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, innerWidth, innerHeight);
+  // cubo di riferimento: dà la profondità
+  const L = 1.12, v = [];
+  for (const x of [-L, L]) for (const y of [-L, L]) for (const z of [-L, L]) v.push(proietta(x, y, z));
+  ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(42,152,169,.2)'; ctx.beginPath();
+  [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]].forEach(([a, b]) => { ctx.moveTo(v[a].x, v[a].y); ctx.lineTo(v[b].x, v[b].y); });
+  ctx.stroke();
+
+  for (const p of punti) Object.assign(p, { s3:proietta(p.x3, -p.y3, p.z3) });
+  const vic = new Set(selezionato ? selezionato.vicini : []);
+  if (selezionato) {                 // linee verso le immagini più simili
+    ctx.save(); ctx.setLineDash([5, 6]); ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(37,174,181,.9)';
+    ctx.beginPath();
+    for (const id of selezionato.vicini) { const q = perId.get(id); if (q) { ctx.moveTo(selezionato.s3.x, selezionato.s3.y); ctx.lineTo(q.s3.x, q.s3.y); } }
+    ctx.stroke(); ctx.restore();
+  }
+  const mono = document.body.classList.contains('monocromo');
+  const ordine = punti.slice().sort((a, b) => a.s3.z - b.s3.z);   // prima i lontani
+  for (const p of ordine) {
+    const s = p.s3, spento = filtro.size && !filtro.has(p.category) && p !== selezionato && !vic.has(p.id);
+    let r = raggio(s.k);
+    if (p === selezionato) r *= 2; else if (p === sopra) r *= 1.7; else if (vic.has(p.id)) r *= 1.35;
+    p.r3 = r;
+    const nebbia = Math.max(.35, Math.min(1, .62 + s.z * .3));      // i punti lontani sfumano
+    ctx.globalAlpha = (spento ? .13 : 1) * (p === selezionato || p === sopra ? 1 : nebbia);
+    ctx.beginPath(); ctx.arc(s.x, s.y + r * .12, r + 2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();   // ombra
+    if (p.spr) ctx.drawImage(p.spr, s.x - r, s.y - r, r * 2, r * 2);
+    else { ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fillStyle = '#1c2a47'; ctx.fill(); }
+    const colA = mono ? '#fff' : p.c;
+    if (p === selezionato || p === sopra || vic.has(p.id)) {
+      ctx.beginPath(); ctx.arc(s.x, s.y, r + 1, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(s.x, s.y, r + 3.5, 0, Math.PI * 2); ctx.lineWidth = p === selezionato ? 4 : 3; ctx.strokeStyle = colA; ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(s.x, s.y, r + 1, 0, Math.PI * 2); ctx.lineWidth = Math.max(2, 3 * Math.min(1.3, s.k)); ctx.strokeStyle = colA; ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (selezionato) {                 // onda attorno al punto scelto, come i ping
+    const fase = (performance.now() % 1500) / 1500, s = selezionato.s3, r = selezionato.r3;
+    ctx.beginPath(); ctx.arc(s.x, s.y, r + 4 + fase * r * 1.4, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = `rgba(37,174,181,${.85 * (1 - fase)})`; ctx.stroke();
+  }
+  if (sopra && !trascinato) posizionaEtichetta(sopra);
+}
+function colpisci(x, y) {
+  const ordine = punti.filter(p => p.s3).sort((a, b) => b.s3.z - a.s3.z);   // prima i vicini
+  return ordine.find(p => Math.hypot(p.s3.x - x, p.s3.y - y) <= (p.r3 || 10) + 2) || null;
+}
+function mettiDavanti(p) {           // ruota la nuvola finché il punto è davanti, al centro
+  const x = p.x3, y = -p.y3, z = p.z3, r = Math.hypot(x, z) || 1e-6;
+  const aperta = $('#scheda').classList.contains('su'), largo = innerWidth >= 900;
+  meta3 = { yaw:Math.atan2(-x, z), pitch:Math.atan2(y, r), zoom:Math.max(v3.zoom, 1.9),
+            cx:aperta && largo ? (innerWidth - Math.min(innerWidth, 520)) / 4 - innerWidth / 2 : 0,
+            cy:aperta && !largo ? innerHeight * .1 - innerHeight / 2 : 0 };
+}
+function vista3dIniziale() { meta3 = { yaw:v3.yaw, pitch:-.32, zoom:1, cx:0, cy:0 }; }
+function zoom3d(f) { const z = Math.max(.45, Math.min(7, (meta3 ? meta3.zoom : v3.zoom) * f)); if (meta3) meta3.zoom = z; else v3.zoom = z; ultimoTocco = performance.now(); }
+
+function impostaModo(tre) {
+  modo3d = tre && haDati3d();
+  document.body.classList.toggle('modo3d', modo3d);
+  $('#btn3d').setAttribute('aria-pressed', modo3d);
+  $('#btn3d').dataset.tip = modo3d ? 'Passa alla mappa 2D' : 'Passa alla vista 3D';
+  $('#hint').textContent = modo3d ? 'Trascina per ruotare · rotella o + − per lo zoom · spazio per fermare la rotazione · clic su una foto per la scheda'
+                                  : 'Trascina per spostarti · rotella o + − per lo zoom · clic su una foto per la scheda';
+  $('#etichetta').hidden = true; sopra = null;
+  history.replaceState(null, '', modo3d ? '#3d' : '#2d');
+  if (modo3d) { dimensionaTela(); avviaCiclo(); if (selezionato) mettiDavanti(selezionato); }
+  else { disegna(); if (selezionato) centraSu(selezionato); }
+}
+function impostaGira(on) { gira = on; $('#btnGira').setAttribute('aria-pressed', on); $('#btnGira').dataset.tip = on ? 'Ferma la rotazione' : 'Avvia la rotazione'; }
+$('#btn3d').onclick = () => impostaModo(!modo3d);
+$('#btnGira').onclick = () => impostaGira(!gira);
+
+/* ---------- mouse, dita e rotella (2D e 3D) ---------- */
+elVista.addEventListener('wheel', e => {
+  e.preventDefault();
+  const f = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018));
+  if (modo3d) zoom3d(f); else zoomIn(f, e.clientX, e.clientY);
+}, { passive:false });
 const puntatori = new Map(); let trascinato = false, inizio = null;
 elVista.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
   puntatori.set(e.pointerId, { x:e.clientX, y:e.clientY });
-  trascinato = false; inizio = { x:e.clientX, y:e.clientY, vx:vista.x, vy:vista.y, d:distanza(), s:vista.s, c:centro() };
+  trascinato = false; inizio = { x:e.clientX, y:e.clientY, vx:vista.x, vy:vista.y, d:distanza(), s:vista.s, c:centro(), yaw:v3.yaw, pitch:v3.pitch, zoom:v3.zoom };
   cancelAnimationFrame(animazione);
+  if (modo3d) { ultimoTocco = performance.now(); if (meta3 && !selezionato) meta3 = null; }
 });
 elVista.addEventListener('pointermove', e => {
-  if (!puntatori.has(e.pointerId)) return;
+  if (!puntatori.has(e.pointerId)) {                      // solo passaggio del mouse
+    if (modo3d && e.pointerType === 'mouse') {
+      const p = colpisci(e.clientX, e.clientY);
+      if (p !== sopra) { sopra = p; elVista.style.cursor = p ? 'pointer' : ''; if (p) mostraEtichetta(p); else $('#etichetta').hidden = true; }
+    }
+    return;
+  }
   puntatori.set(e.pointerId, { x:e.clientX, y:e.clientY });
   if (puntatori.size === 1) {
     const dx = e.clientX - inizio.x, dy = e.clientY - inizio.y;
-    if (!trascinato && Math.hypot(dx, dy) > 4) { trascinato = true; try { elVista.setPointerCapture(e.pointerId); } catch (_) {} elVista.classList.add('trascina'); $('#etichetta').hidden = true; }
-    if (trascinato) { vista.x = inizio.vx + dx; vista.y = inizio.vy + dy; ridisegna(); }
+    if (!trascinato && Math.hypot(dx, dy) > 4) { trascinato = true; try { elVista.setPointerCapture(e.pointerId); } catch (_) {} elVista.classList.add('trascina'); $('#etichetta').hidden = true; sopra = null; }
+    if (!trascinato) return;
+    if (modo3d) {
+      if (meta3) { meta3 = null; inizio.yaw = v3.yaw; inizio.pitch = v3.pitch; inizio.x = e.clientX; inizio.y = e.clientY; return; }
+      v3.yaw = inizio.yaw + dx * .0085; v3.pitch = Math.max(-1.45, Math.min(1.45, inizio.pitch + dy * .0085));
+      ultimoTocco = performance.now();
+    } else { vista.x = inizio.vx + dx; vista.y = inizio.vy + dy; ridisegna(); }
   } else if (puntatori.size === 2) {
     trascinato = true;
     const c = centro(), k = distanza() / inizio.d;
+    if (modo3d) { meta3 = null; v3.zoom = Math.max(.45, Math.min(7, inizio.zoom * k)); ultimoTocco = performance.now(); return; }
     const s = Math.max(vista.s0 * .5, Math.min(vista.s0 * 14, inizio.s * k)), kk = s / inizio.s;
     vista.s = s; vista.x = c.x - (inizio.c.x - inizio.vx) * kk; vista.y = c.y - (inizio.c.y - inizio.vy) * kk; ridisegna();
   }
 });
 const fine = e => {
   puntatori.delete(e.pointerId); elVista.classList.remove('trascina');
-  if (puntatori.size === 1) { const [q] = puntatori.values(); inizio = { x:q.x, y:q.y, vx:vista.x, vy:vista.y, d:1, s:vista.s, c:q }; }
+  if (puntatori.size === 1) { const [q] = puntatori.values(); inizio = { x:q.x, y:q.y, vx:vista.x, vy:vista.y, d:1, s:vista.s, c:q, yaw:v3.yaw, pitch:v3.pitch, zoom:v3.zoom }; }
+  if (modo3d) ultimoTocco = performance.now();
   setTimeout(() => { if (!puntatori.size) trascinato = false; }, 0);
 };
 elVista.addEventListener('pointerup', fine); elVista.addEventListener('pointercancel', fine);
-elVista.addEventListener('click', e => { if (!trascinato && (e.target === elVista || e.target === elPunti || e.target === elLinee)) chiudi(); });
-elVista.addEventListener('dblclick', e => { if (e.target.closest('.punto')) return; zoomIn(2, e.clientX, e.clientY, true); });
+elVista.addEventListener('pointerleave', () => { if (modo3d && sopra) { sopra = null; $('#etichetta').hidden = true; elVista.style.cursor = ''; } });
+elVista.addEventListener('click', e => {
+  if (trascinato) return;
+  if (modo3d) { const p = colpisci(e.clientX, e.clientY); if (p) apri(p); else chiudi(); return; }
+  if (e.target === elVista || e.target === elPunti || e.target === elLinee) chiudi();
+});
+elVista.addEventListener('dblclick', e => {
+  if (modo3d) { if (!colpisci(e.clientX, e.clientY)) zoom3d(1.8); return; }
+  if (e.target.closest('.punto')) return; zoomIn(2, e.clientX, e.clientY, true);
+});
 function distanza() { const [a, b] = [...puntatori.values()]; return b ? Math.hypot(a.x - b.x, a.y - b.y) : 1; }
 function centro() { const v = [...puntatori.values()]; return { x:v.reduce((s, q) => s + q.x, 0) / v.length, y:v.reduce((s, q) => s + q.y, 0) / v.length }; }
-$('#zoomIn').onclick = () => zoomIn(1.6, undefined, undefined, true);
-$('#zoomOut').onclick = () => zoomIn(1 / 1.6, undefined, undefined, true);
-$('#btnAdatta').onclick = () => { chiudi(); adatta(); };
+$('#zoomIn').onclick = () => modo3d ? zoom3d(1.5) : zoomIn(1.6, undefined, undefined, true);
+$('#zoomOut').onclick = () => modo3d ? zoom3d(1 / 1.5) : zoomIn(1 / 1.6, undefined, undefined, true);
+$('#btnAdatta').onclick = () => { chiudi(); if (modo3d) vista3dIniziale(); else adatta(); };
 $('#btnColori').onclick = function () { const on = this.getAttribute('aria-pressed') !== 'true'; this.setAttribute('aria-pressed', on); document.body.classList.toggle('monocromo', !on); };
-addEventListener('resize', () => { if (punti.length) ridisegna(); });
+addEventListener('resize', () => { if (!punti.length) return; if (modo3d) dimensionaTela(); ridisegna(); });
 
 function mostraEtichetta(p) {
   if (trascinato) return;
-  const e = $('#etichetta'), q = schermo(p);
-  e.innerHTML = `${esc(p.subject)}<small>${esc(p.id)} · ${esc(p.category)}</small>`;
-  e.style.left = q.x + 'px'; e.style.top = (q.y - lato() * .95) + 'px'; e.hidden = false;
+  $('#etichetta').innerHTML = `${esc(p.subject)}<small>${esc(p.id)} · ${esc(p.category)}</small>`;
+  posizionaEtichetta(p); $('#etichetta').hidden = false;
+}
+function posizionaEtichetta(p) {
+  const e = $('#etichetta');
+  if (modo3d) { if (!p.s3) return; e.style.left = p.s3.x + 'px'; e.style.top = (p.s3.y - (p.r3 || 15) - 4) + 'px'; }
+  else { const q = schermo(p); e.style.left = q.x + 'px'; e.style.top = (q.y - lato() * .95) + 'px'; }
 }
 
 /* ---------- legenda e filtro ---------- */
@@ -517,6 +695,7 @@ function chiudi() {
   if (!selezionato) return;
   selezionato = null; aggiornaStati();
   $('#scheda').classList.remove('su'); $('#scheda').setAttribute('aria-hidden', 'true'); $('#velo').classList.remove('attivo');
+  if (modo3d) { meta3 = { yaw:v3.yaw, pitch:v3.pitch, zoom:v3.zoom, cx:0, cy:0 }; ultimoTocco = performance.now(); }
 }
 $('#schSimili').onclick = e => { const b = e.target.closest('button'); if (b) apri(perId.get(b.dataset.id)); };
 $('#schChiudi').onclick = chiudi; $('#velo').onclick = chiudi;
@@ -582,9 +761,13 @@ addEventListener('keydown', e => {
   if (e.target.matches('input, textarea')) return;
   if (e.key === 'Escape') { if (!$('#lightbox').hidden) $('#lightbox').hidden = true; else if (selezionato) chiudi(); else apriInfo(false); }
   else if (e.key === '/') { e.preventDefault(); inp.focus(); }
-  else if (e.key === '+' || e.key === '=') zoomIn(1.6, undefined, undefined, true);
-  else if (e.key === '-') zoomIn(1 / 1.6, undefined, undefined, true);
-  else if (e.key === '0') adatta();
+  else if (e.key === '+' || e.key === '=') $('#zoomIn').click();
+  else if (e.key === '-') $('#zoomOut').click();
+  else if (e.key === '0') $('#btnAdatta').click();
+  else if (e.key === ' ' && modo3d) { e.preventDefault(); impostaGira(!gira); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && modo3d) { meta3 = null; v3.yaw += e.key === 'ArrowLeft' ? -.15 : .15; ultimoTocco = performance.now(); }
+  else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && modo3d) { meta3 = null; v3.pitch = Math.max(-1.45, Math.min(1.45, v3.pitch + (e.key === 'ArrowUp' ? -.12 : .12))); ultimoTocco = performance.now(); }
+  else if (e.key === '3') impostaModo(!modo3d);
 });
 </script>
 </body>

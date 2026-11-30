@@ -14,12 +14,14 @@ IMMAGINI -> EMBEDDING NUMERICI -> t-SNE -> MAPPA VISIVA
 4. Riduce i vettori a 2 dimensioni con t-SNE.
 5. Scrive:
    - 05_mappa/tsne.json            -> letto dalla pagina index.html
-   - 05_mappa/tsne_coordinate.csv  -> id, filename, x, y (da consegnare)
+   - 05_mappa/tsne_coordinate.csv     -> id, filename, x, y (mappa 2D)
+   - 05_mappa/tsne_coordinate_3d.csv  -> id, filename, x, y, z (mappa 3D)
    - 05_mappa/embedding.csv        -> i vettori numerici, una riga per immagine
 
 Uso:
     python script/tsne.py                 # CLIP
     python script/tsne.py --metodo semplice
+    python script/tsne.py --da-embedding  # rifà solo il t-SNE con gli embedding già salvati
 """
 import argparse
 import csv
@@ -102,14 +104,35 @@ def embedding_semplice(righe):
     return np.asarray(vettori, dtype="float32"), "colore + contorni (prova)"
 
 
+def leggi_embedding(righe):
+    """Rilegge gli embedding già calcolati (05_mappa/embedding.csv), nello stesso ordine del database."""
+    percorso = os.path.join(USCITA, "embedding.csv")
+    with open(percorso, encoding="utf-8", newline="") as f:
+        righe_csv = list(csv.reader(f))
+    modello = "openai/clip-vit-base-patch32"
+    if righe_csv and righe_csv[0] and righe_csv[0][0].startswith("# modello:"):
+        modello = righe_csv[0][0].split(":", 1)[1].strip()
+        righe_csv = righe_csv[1:]
+    vettori = {r[0]: np.array(r[1:], dtype="float32") for r in righe_csv[1:]}
+    mancanti = [r["id"] for r in righe if r["id"] not in vettori]
+    if mancanti:
+        sys.exit("Mancano gli embedding di: " + ", ".join(mancanti) + ". Ricalcola senza --da-embedding.")
+    return np.stack([vettori[r["id"]] for r in righe]), modello
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--metodo", choices=["clip", "semplice"], default="clip")
+    p.add_argument("--da-embedding", action="store_true",
+                   help="riusa 05_mappa/embedding.csv invece di ricalcolare gli embedding")
     args = p.parse_args()
 
     righe = leggi_database()
     print(f"{len(righe)} immagini nel database")
-    if args.metodo == "clip":
+    if args.da_embedding:
+        X, modello = leggi_embedding(righe)
+        args.metodo = "clip" if modello.startswith("openai/") else args.metodo
+    elif args.metodo == "clip":
         X, modello = embedding_clip(righe)
     else:
         X, modello = embedding_semplice(righe)
@@ -132,12 +155,19 @@ def main():
     # coordinate tra 0 e 1
     Y = (Y - Y.min(axis=0)) / (Y.max(axis=0) - Y.min(axis=0))
 
+    # stessa mappa in 3 dimensioni (per la vista 3D): centrata e scalata tra -1 e 1, proporzioni conservate
+    Z = TSNE(n_components=3, perplexity=perplessita, init="pca", learning_rate="auto",
+             metric="cosine", random_state=SEME, max_iter=2000).fit_transform(Xp)
+    Z = Z - (Z.max(axis=0) + Z.min(axis=0)) / 2
+    Z = Z / np.abs(Z).max()
+
     campi = [c for c in righe[0].keys()]
     punti = []
     for i, r in enumerate(righe):
         punto = {c: r[c] for c in campi}
         punto["x"] = round(float(Y[i, 0]), 5)
         punto["y"] = round(float(Y[i, 1]), 5)
+        punto["x3"], punto["y3"], punto["z3"] = (round(float(v), 5) for v in Z[i])
         punto["vicini"] = [righe[j]["id"] for j in vicini[i]]
         punto["somiglianza"] = [round(float(sim[i, j]), 3) for j in vicini[i]]
         punti.append(punto)
@@ -157,12 +187,18 @@ def main():
         w.writerow(["id", "filename", "x", "y"])
         for pt in punti:
             w.writerow([pt["id"], pt["filename"], pt["x"], pt["y"]])
+    with open(os.path.join(USCITA, "tsne_coordinate_3d.csv"), "w", encoding="utf-8", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "filename", "x", "y", "z"])
+        for pt in punti:
+            w.writerow([pt["id"], pt["filename"], pt["x3"], pt["y3"], pt["z3"]])
     with open(os.path.join(USCITA, "embedding.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
+        w.writerow(["# modello: " + modello])
         w.writerow(["id"] + [f"d{k}" for k in range(X.shape[1])])
         for r, v in zip(righe, X):
             w.writerow([r["id"]] + [f"{x:.6f}" for x in v])
-    print("Fatto: 05_mappa/tsne.json, 05_mappa/tsne_coordinate.csv, 05_mappa/embedding.csv")
+    print("Fatto: 05_mappa/tsne.json, tsne_coordinate.csv, tsne_coordinate_3d.csv, embedding.csv")
 
 
 if __name__ == "__main__":

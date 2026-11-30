@@ -2,6 +2,7 @@
 
 Una mappa t-SNE di 162 fotografie del centro storico di Palermo: lampioni, chiusini, grate, cancellate, fontanelle e chioschi.
 Ogni foto è un punto, e le foto che si somigliano finiscono vicine.
+La pagina si apre in **3D**: la nuvola gira da sola e si ruota trascinando. Il pulsante con il cubo passa alla mappa **2D**.
 La pagina ha la stessa grafica della *Mappa storica di Palermo*.
 
 ```
@@ -15,7 +16,8 @@ IMMAGINI → EMBEDDING NUMERICI → t-SNE → MAPPA VISIVA → INTERPRETAZIONE C
 | `01_immagini/` | le 162 foto, `IMG_0001.jpg` … `IMG_0162.jpg` (lato lungo 1024 px) |
 | `02_database/database_immagini.csv` | il database: una riga per foto, nello stesso ordine dei punti |
 | `05_mappa/tsne.json` | il risultato letto dalla pagina (coordinate, dati della foto, immagini più simili) |
-| `05_mappa/tsne_coordinate.csv` | `id, filename, x, y`: le coordinate t-SNE da consegnare |
+| `05_mappa/tsne_coordinate.csv` | `id, filename, x, y`: le coordinate t-SNE 2D da consegnare |
+| `05_mappa/tsne_coordinate_3d.csv` | `id, filename, x, y, z`: le coordinate t-SNE 3D |
 | `05_mappa/embedding.csv` | il vettore numerico di ogni immagine |
 | `miniature/` | miniature quadrate usate come punti della mappa |
 | `script/tsne.py` | lo script che calcola embedding e t-SNE |
@@ -25,9 +27,25 @@ IMMAGINI → EMBEDDING NUMERICI → t-SNE → MAPPA VISIVA → INTERPRETAZIONE C
 ## Come funziona
 
 1. **Embedding.** GitHub Actions apre ogni foto con il modello **CLIP ViT-B/32**, che la trasforma in un vettore di 512 numeri. Il vettore descrive il contenuto visivo della foto.
-2. **t-SNE.** I 162 vettori vengono ridotti a 2 dimensioni, con perplessità 30 e seme fisso 42. Così la mappa resta uguale a ogni calcolo.
+2. **t-SNE.** I 162 vettori vengono ridotti due volte: a 2 dimensioni per la mappa piana e a 3 per la vista 3D, con perplessità 30 e seme fisso 42. Così la mappa resta uguale a ogni calcolo.
 3. **Immagini più simili.** Per ogni foto vengono salvate le 6 foto più vicine nello spazio degli embedding. Questa vicinanza è più affidabile della distanza sulla mappa.
 4. **Mappa.** `index.html` legge `05_mappa/tsne.json` e mostra le foto. Il colore dell'anello indica la categoria del database.
+
+## Comandi della pagina
+
+| Azione | 3D | 2D |
+|---|---|---|
+| Trascinare | ruota la nuvola | sposta la mappa |
+| Rotella, + −, due dita | zoom | zoom |
+| Clic su una foto | apre la scheda e porta la foto davanti | apre la scheda |
+| Spazio o pulsante ‖ | ferma o riavvia la rotazione | — |
+| Frecce | ruotano la nuvola | — |
+| Tasto 3 o pulsante cubo | passa al 2D | passa al 3D |
+| / | cerca | cerca |
+
+Dopo che hai girato la nuvola a mano, la rotazione automatica riparte da sola dopo un paio di secondi.
+Con una scheda aperta resta ferma.
+Gli indirizzi `…/#2d` e `…/#3d` aprono direttamente una delle due viste.
 
 Il calcolo riparte da solo ogni volta che cambiano le foto, il database o lo script.
 Per avviarlo a mano: scheda **Actions** → **Calcola mappa t-SNE** → **Run workflow**.
