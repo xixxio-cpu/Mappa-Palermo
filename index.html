@@ -76,17 +76,9 @@
   #btn3d { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + (var(--zh) * 141.07 / 126.08 + 8px) * 2 + 4px); font:400 17px var(--ft); letter-spacing:.02em; }
   #btnGira { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + (var(--zh) * 141.07 / 126.08 + 8px) * 3 + 4px); display:none; }
   body.modo3d #btnGira { display:grid; }
-  /* collegamento alla Mappa storica di Palermo (si apre in un'altra scheda) */
-  #vaiStorica { position:absolute; top:58px; left:calc(10px + min(260px, 100vw - 20px) + 10px); z-index:1000; display:inline-flex; align-items:center; gap:8px;
-                height:36px; padding:0 14px 0 11px; box-sizing:border-box; border-radius:10px; background:#2a98a9; color:#fff; text-decoration:none;
-                font:400 17px var(--ft); letter-spacing:.02em; white-space:nowrap; filter:drop-shadow(0 1px 3px rgba(0,0,0,.45));
-                transition:transform .16s cubic-bezier(.3,.7,.3,1), filter .16s ease, background-color .2s ease; }
-  #vaiStorica svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
-  #vaiStorica .freccia { width:13px; height:13px; transition:transform .25s cubic-bezier(.3,.7,.3,1); }
-  #vaiStorica:hover { filter:drop-shadow(0 2px 5px rgba(0,0,0,.5)) brightness(1.14); transform:translateY(-1px); }
-  #vaiStorica:hover .freccia { transform:translate(2px, -2px); }
-  #vaiStorica:active { transform:scale(.95); filter:drop-shadow(0 1px 2px rgba(0,0,0,.45)) brightness(.92); transition-duration:.06s; }
-  #vaiStorica:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+  /* collegamento alla Mappa storica di Palermo (solo icona, si apre in un'altra scheda) */
+  #vaiStorica { top:57px; left:calc(10px + min(260px, 100vw - 20px) + 10px); text-decoration:none; }
+  #vaiStorica svg { width:21px; height:21px; }
   #btnGira .icona-pausa { display:none; } #btnGira[aria-pressed="true"] .icona-pausa { display:block; } #btnGira[aria-pressed="true"] .icona-play { display:none; }
   #btn3d[aria-pressed="true"] .cubo { animation:cuboGira 4s linear infinite; transform-origin:12px 12px; }
   @keyframes cuboGira { to { transform:rotate(360deg); } }
@@ -299,7 +291,7 @@
     #titolo .prova { margin-left:5px; font-size:10px; vertical-align:2px; }
     #btn3d { top:58px; left:10px; }
     #btnGira { top:58px; left:calc(10px + var(--zh) * 141.07 / 126.08 + 8px); }
-    #vaiStorica { top:58px; left:calc(10px + (var(--zh) * 141.07 / 126.08 + 8px) * 2); height:var(--zh); font-size:16px; }
+    #vaiStorica { top:58px; left:calc(10px + (var(--zh) * 141.07 / 126.08 + 8px) * 2); height:var(--zh); }
     #ricerca { top:106px; width:calc(100vw - 20px); }
     #ricerca.attiva { width:calc(100vw - 20px); }
     #legenda { top:auto; bottom:12px; right:10px; width:200px; max-height:46vh; }
@@ -325,7 +317,7 @@
 <button id="btn3d" class="ctrl" type="button" aria-pressed="false" aria-label="Vista 3D" data-tip="Passa alla vista 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="cubo"><path d="M12 3.2l7.6 4.2v9.2L12 20.8l-7.6-4.2V7.4z"/><path d="M4.4 7.4L12 11.6l7.6-4.2M12 11.6v9.2"/></g></svg></button>
 <button id="btnGira" class="ctrl" type="button" aria-pressed="true" aria-label="Rotazione automatica" data-tip="Ferma la rotazione"><svg class="icona-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke-width="2.4"/></svg><svg class="icona-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
 
-<a id="vaiStorica" href="https://xixxio-cpu.github.io/Mappa-Storica-Palermo/" target="_blank" rel="noopener" title="Apri la Mappa storica di Palermo in un'altra scheda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.2l5.3-2 6.4 2 5.3-2v13.6l-5.3 2-6.4-2-5.3 2z"/><path d="M8.8 4.2v13.6M15.2 6.2v13.6"/></svg>Mappa storica<svg class="freccia" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>
+<a id="vaiStorica" class="ctrl" href="https://xixxio-cpu.github.io/Mappa-Storica-Palermo/" target="_blank" rel="noopener" aria-label="Apri la Mappa storica di Palermo in un'altra scheda" data-tip="Mappa storica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.2l5.3-2 6.4 2 5.3-2v13.6l-5.3 2-6.4-2-5.3 2z"/><path d="M8.8 4.2v13.6M15.2 6.2v13.6"/></svg></a>
 <div id="ricerca" role="search">
   <div class="ric-campo">
     <svg class="ric-lente" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.4 4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
