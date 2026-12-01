@@ -23,7 +23,8 @@ IMMAGINI → EMBEDDING NUMERICI → t-SNE → MAPPA VISIVA → INTERPRETAZIONE C
 | `miniature/` | miniature quadrate usate come punti della mappa |
 | `script/tsne.py` | lo script che calcola embedding e t-SNE |
 | `.github/workflows/tsne.yml` | fa partire lo script su GitHub (Actions) |
-| `index.html` | la pagina della mappa |
+| `index.html` | la pagina della mappa t-SNE |
+| `mappa-storica.html` | la Mappa storica di Palermo (epoche 1800 / 1900 / 2026), aperta dal pulsante «Mappa storica» |
 
 ## Come funziona
 
@@ -73,6 +74,9 @@ Per avviarlo a mano: scheda **Actions** → **Calcola mappa t-SNE** → **Run wo
 1. **Settings** → **Pages**.
 2. In *Build and deployment* scegli **Deploy from a branch**, branch **main**, cartella **/ (root)**, poi **Save**.
 3. Dopo un minuto la mappa è online su `https://xixxio-cpu.github.io/Mappa-Palermo/`.
+   La mappa storica è su `https://xixxio-cpu.github.io/Mappa-Palermo/mappa-storica.html`.
+
+Per aggiornare la mappa storica, carica la nuova versione con lo stesso nome `mappa-storica.html` (Add file → Upload files).
 
 Aperta con doppio clic dal computer, la pagina non funziona, perché il browser blocca la lettura dei dati.
 Va aperta dall'indirizzo di GitHub Pages.
