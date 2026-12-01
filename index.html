@@ -1,6 +1,31 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+<script>/* passaggio animato tra le due mappe: se arrivo dall'altra, il velo copre subito la pagina */
+try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessionStorage.removeItem('passaggio');
+      if (pg && Date.now() - pg.t < 8000 && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('in-arrivo'); } catch (_) {}
+</script>
+<style>
+  /* ===== passaggio animato tra le due mappe ===== */
+  #passaggio { position:fixed; inset:0; z-index:100000; display:grid; place-items:center; visibility:hidden; pointer-events:none;
+               background:radial-gradient(ellipse at 50% 42%, #13203d 0, #0b1224 72%); clip-path:circle(0 at 50% 50%); }
+  #passaggio::before { content:''; position:absolute; inset:0; opacity:.5; background-image:radial-gradient(rgba(42,152,169,.22) 1px, transparent 1.4px); background-size:40px 40px; }
+  #passaggio.attivo, html.in-arrivo #passaggio { visibility:visible; pointer-events:auto; }
+  html.in-arrivo #passaggio { clip-path:none; }
+  .pass-box { position:relative; display:flex; flex-direction:column; align-items:center; gap:16px; opacity:0; transform:translateY(16px) scale(.94);
+              transition:opacity .35s ease, transform .55s cubic-bezier(.2,.8,.2,1); }
+  #passaggio.mostra .pass-box, html.in-arrivo .pass-box { opacity:1; transform:none; }
+  #passaggio.esce .pass-box { opacity:0; transform:scale(.9); transition:opacity .28s ease, transform .4s cubic-bezier(.5,0,.75,0); }
+  .pass-ico { width:76px; height:76px; border-radius:18px; background:#2a98a9; display:grid; place-items:center;
+              box-shadow:0 0 0 6px rgba(42,152,169,.16), 0 14px 44px rgba(37,174,181,.35); animation:passPulsa 1.6s ease-in-out infinite; }
+  .pass-ico svg { width:42px; height:42px; overflow:visible; }
+  @keyframes passPulsa { 50% { box-shadow:0 0 0 12px rgba(42,152,169,.06), 0 14px 44px rgba(37,174,181,.45); } }
+  .pass-nome { font-family:Impact, Haettenschweiler, 'Arial Narrow Bold', 'Arial Narrow', sans-serif; font-size:34px; line-height:1; color:#fff; letter-spacing:.03em; text-transform:uppercase; }
+  .pass-barra { width:150px; height:3px; border-radius:3px; background:rgba(255,255,255,.12); overflow:hidden; }
+  .pass-barra i { display:block; width:40%; height:100%; border-radius:3px; background:#25aeb5; animation:passBarra 1s cubic-bezier(.6,0,.4,1) infinite; }
+  @keyframes passBarra { from { transform:translateX(-100%); } to { transform:translateX(250%); } }
+</style>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mappa t-SNE · Arredo urbano di Palermo</title>
@@ -23,9 +48,13 @@
   #vista::before { content:''; position:absolute; inset:0; pointer-events:none; opacity:.5;
                    background-image:radial-gradient(rgba(42,152,169,.22) 1px, transparent 1.4px); background-size:var(--griglia, 40px) var(--griglia, 40px);
                    background-position:var(--gx, 0) var(--gy, 0); }
-  #tela { position:absolute; inset:0; width:100%; height:100%; display:none; }
-  body.modo3d #tela { display:block; }
-  body.modo3d #punti, body.modo3d #linee { display:none; }
+  #tela { position:absolute; inset:0; width:100%; height:100%; opacity:0; visibility:hidden; transform:scale(1.06);
+          transition:opacity .45s ease, transform .6s cubic-bezier(.2,.7,.2,1), visibility 0s linear .6s; }
+  body.modo3d #tela { opacity:1; visibility:visible; transform:none; transition:opacity .55s ease .08s, transform .75s cubic-bezier(.2,.7,.2,1), visibility 0s; }
+  #punti, #linee { transition:opacity .5s ease .08s, transform .7s cubic-bezier(.2,.7,.2,1), visibility 0s; transform-origin:50% 46%; }
+  body.modo3d #punti, body.modo3d #linee { opacity:0; visibility:hidden; transform:scale(.9); pointer-events:none;
+                                           transition:opacity .4s ease, transform .55s cubic-bezier(.2,.7,.2,1), visibility 0s linear .55s; }
+  #vista::before { transition:opacity .6s ease; }
   body.modo3d #vista::before { opacity:.25; }
   #linee { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
   #linee line { stroke:#25aeb5; stroke-width:2; stroke-dasharray:5 6; stroke-linecap:round; opacity:.9; animation:linea .5s ease both; }
@@ -308,6 +337,8 @@
 </style>
 </head>
 <body>
+<div id="passaggio" aria-hidden="true"><div class="pass-box"><div class="pass-ico"><svg viewBox="0 0 24 24"><path d="M6.3 7.4L17.4 6.2M6.3 7.4L11.6 17.6M17.4 6.2L11.6 17.6" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" stroke-dasharray="1.4 1.9" opacity=".7"/><circle cx="3.6" cy="5.6" r="1.45" fill="#fff"/><circle cx="7.4" cy="4.4" r="1.45" fill="#fff"/><circle cx="5" cy="9.4" r="1.45" fill="#fff"/><circle cx="16.8" cy="3.2" r="1.45" fill="#fff"/><circle cx="20.4" cy="5.4" r="1.45" fill="#fff"/><circle cx="17.4" cy="8.6" r="1.45" fill="#fff"/><circle cx="9.4" cy="19.6" r="1.45" fill="#fff"/><circle cx="13.4" cy="20.6" r="1.45" fill="#fff"/><circle cx="12" cy="16" r="1.45" fill="#fff"/></svg></div><div class="pass-nome">Mappa t-SNE</div><div class="pass-barra"><i></i></div></div></div>
+
 
 <div id="vista"><canvas id="tela" aria-label="Mappa t-SNE in 3D"></canvas><svg id="linee" aria-hidden="true"></svg><div id="punti"></div></div>
 <div id="etichetta" hidden></div>
@@ -319,7 +350,7 @@
 <button id="btn3d" class="ctrl" type="button" aria-pressed="false" aria-label="Vista 3D" data-tip="Passa alla vista 3D"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="cubo"><path d="M12 3.2l7.6 4.2v9.2L12 20.8l-7.6-4.2V7.4z"/><path d="M4.4 7.4L12 11.6l7.6-4.2M12 11.6v9.2"/></g></svg></button>
 <button id="btnGira" class="ctrl" type="button" aria-pressed="true" aria-label="Rotazione automatica" data-tip="Ferma la rotazione"><svg class="icona-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6v12M15 6v12" stroke-width="2.4"/></svg><svg class="icona-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg></button>
 
-<a id="vaiStorica" class="ctrl" href="https://xixxio-cpu.github.io/Mappa-Storica-Palermo/" target="_blank" rel="noopener" aria-label="Apri la Mappa storica di Palermo in un'altra scheda" data-tip="Mappa storica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.2l5.3-2 6.4 2 5.3-2v13.6l-5.3 2-6.4-2-5.3 2z"/><path d="M8.8 4.2v13.6M15.2 6.2v13.6"/></svg></a>
+<a id="vaiStorica" class="ctrl" href="https://xixxio-cpu.github.io/Mappa-Storica-Palermo/" aria-label="Vai alla Mappa storica di Palermo" data-tip="Mappa storica"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.2l5.3-2 6.4 2 5.3-2v13.6l-5.3 2-6.4-2-5.3 2z"/><path d="M8.8 4.2v13.6M15.2 6.2v13.6"/></svg></a>
 <div id="ricerca" role="search">
   <div class="ric-campo">
     <svg class="ric-lente" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l4.4 4.4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
@@ -465,11 +496,11 @@ function adatta(anima = true) {
 }
 let animazione = null;
 function vaiA(obj, anima = true) {
-  cancelAnimationFrame(animazione);
+  cancelAnimationFrame(animazione); fermaRotella();
   if (!anima || matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(vista, obj); disegna(); return; }
-  const da = { ...vista }, t0 = performance.now(), dur = 650;
+  const da = { ...vista }, t0 = performance.now(), dur = 820;
   const passo = t => {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    const k = Math.min(1, (t - t0) / dur), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;   // parte e arriva dolcemente
     // interpolazione in scala logaritmica: lo zoom sembra uniforme
     const s = Math.exp(Math.log(da.s) + (Math.log(obj.s) - Math.log(da.s)) * e);
     const cxDa = (innerWidth / 2 - da.x) / da.s, cyDa = (innerHeight / 2 - da.y) / da.s;
@@ -486,6 +517,27 @@ function zoomIn(fattore, cx = innerWidth / 2, cy = innerHeight / 2, anima = fals
   const k = s / vista.s;
   const obj = { s, x:cx - (cx - vista.x) * k, y:cy - (cy - vista.y) * k };
   if (anima) vaiA(obj); else { cancelAnimationFrame(animazione); Object.assign(vista, obj); ridisegna(); }
+}
+// rotella in 2D: lo zoom insegue un obiettivo, così ogni scatto scivola invece di saltare
+let rotella = null, rafRotella = 0;
+function fermaRotella() { cancelAnimationFrame(rafRotella); rafRotella = 0; rotella = null; }
+function zoomMorbido(f, cx, cy) {
+  cancelAnimationFrame(animazione);
+  const base = rotella ? rotella.s : vista.s;
+  rotella = { s:Math.max(vista.s0 * .5, Math.min(vista.s0 * 14, base * f)), cx, cy };
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { const r = rotella; fermaRotella(); zoomIn(r.s / vista.s, cx, cy); return; }
+  if (rafRotella) return;
+  let tp = performance.now();
+  const passo = t => {
+    const dt = Math.min(.05, (t - tp) / 1000); tp = t;
+    const r = rotella; if (!r) return;
+    const ns = Math.exp(Math.log(vista.s) + Math.log(r.s / vista.s) * smorza(dt, 14)), k = ns / vista.s;
+    vista.x = r.cx - (r.cx - vista.x) * k; vista.y = r.cy - (r.cy - vista.y) * k; vista.s = ns;
+    disegna();
+    if (Math.abs(Math.log(r.s / vista.s)) < .0015) { fermaRotella(); return; }
+    rafRotella = requestAnimationFrame(passo);
+  };
+  rafRotella = requestAnimationFrame(passo);
 }
 function centraSu(p, s = Math.max(vista.s, vista.s0 * 3)) {
   if (modo3d) { mettiDavanti(p); return; }
@@ -506,6 +558,7 @@ const BASE = { pitch:-.32, cx:0, cy:0 };           // posizione base: ci si torn
 const v3 = { yaw:.6, pitch:BASE.pitch, zoom:1, cx:0, cy:0 }; // vista attuale
 let meta3 = null;                                  // vista verso cui ci si sta muovendo (foto scelta)
 let velYaw = 0, velPitch = 0, zoomUtente = 1;      // velocità di rotazione (rad/s) e zoom scelto
+let bers3 = null, zoomSel = null, dtFrame = 1 / 60;
 let modo3d = false, gira = true, sopra = null, dpr = 1, ultimoT = 0, cicloAttivo = false;
 const crociera = () => gira && !selezionato ? Math.PI * 2 / GIRO : 0;
 const smorza = (dt, k) => 1 - Math.exp(-dt * k);  // avvicinamento morbido, indipendente dai fotogrammi
@@ -540,16 +593,19 @@ function raggio(k) { return Math.max(7, Math.min(70, (innerWidth < 640 ? 11 : 15
 
 function ciclo(t) {
   if (!modo3d) { cicloAttivo = false; return; }
-  const dt = Math.min(.05, (t - (ultimoT || t)) / 1000); ultimoT = t;
+  const dt = Math.min(.05, (t - (ultimoT || t)) / 1000); ultimoT = t; dtFrame = dt || 1 / 60;
   const trascinando = trascinato && puntatori.size > 0;
   if (meta3) {                       // la foto scelta viene portata davanti
     const e = smorza(dt, 7);
     let dy = meta3.yaw - v3.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     v3.yaw += dy * e; v3.pitch += (meta3.pitch - v3.pitch) * e;
     v3.zoom *= Math.pow(meta3.zoom / v3.zoom, e); v3.cx += (meta3.cx - v3.cx) * e; v3.cy += (meta3.cy - v3.cy) * e;
-    velYaw = 0; velPitch = 0;
+    velYaw = 0; velPitch = 0; zoomSel = null;
     if (Math.abs(dy) < .002 && Math.abs(meta3.pitch - v3.pitch) < .002 && Math.abs(Math.log(meta3.zoom / v3.zoom)) < .003) meta3 = null;
+  } else if (trascinando) {         // il modello insegue il dito: niente scatti tra un evento e l'altro
+    if (bers3) { const e = smorza(dt, 24); v3.yaw += (bers3.yaw - v3.yaw) * e; v3.pitch += (bers3.pitch - v3.pitch) * e; }
   } else if (!trascinando) {
+    if (selezionato && zoomSel) v3.zoom *= Math.pow(zoomSel / v3.zoom, smorza(dt, 10));
     // slancio del trascinamento che sfuma nella rotazione continua (mai ferma)
     velYaw += (crociera() - velYaw) * smorza(dt, 1.8);
     v3.yaw += velYaw * dt;
@@ -757,11 +813,13 @@ function disegna3d() {
     const capo = p === selezionato || (viaggio && (p === viaggio.da || p === viaggio.a));
     const spento = !capo && ((filtro.size && !filtro.has(p.category) && !vic.has(p.id)) || (viaggio && p.category !== viaggio.da.category));
     const s = p.s3;
-    let r = raggio(s.k);
-    if (capo) r *= 2; else if (p === sopra) r *= 1.7; else if (vic.has(p.id)) r *= 1.35;
+    // ingrandimento e spegnimento non scattano: ogni punto scivola verso il suo stato
+    const mB = capo ? 2 : p === sopra ? 1.7 : vic.has(p.id) ? 1.35 : 1, aB = spento ? .13 : 1, ee = smorza(dtFrame, 11);
+    p.m3 = p.m3 == null ? mB : p.m3 + (mB - p.m3) * ee; p.a3 = p.a3 == null ? aB : p.a3 + (aB - p.a3) * ee;
+    const r = raggio(s.k) * p.m3;
     p.r3 = r;
     const nebbia = Math.max(.35, Math.min(1, .62 + s.z * .3));      // i punti lontani sfumano
-    ctx.globalAlpha = (spento ? .13 : 1) * (capo || p === sopra ? 1 : nebbia);
+    ctx.globalAlpha = p.a3 * (capo || p === sopra ? 1 : nebbia);
     ctx.beginPath(); ctx.arc(s.x, s.y + r * .12, r + 2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.fill();   // ombra
     if (p.spr) ctx.drawImage(p.spr, s.x - r, s.y - r, r * 2, r * 2);
     else { ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2); ctx.fillStyle = '#1c2a47'; ctx.fill(); }
@@ -797,7 +855,7 @@ function vista3dIniziale() { meta3 = null; zoomUtente = 1; }
 function zoom3d(f) {
   if (meta3) { meta3.zoom = Math.max(.45, Math.min(7, meta3.zoom * f)); return; }
   zoomUtente = Math.max(.45, Math.min(7, zoomUtente * f));
-  if (selezionato) v3.zoom = Math.max(.45, Math.min(7, v3.zoom * f));
+  if (selezionato) zoomSel = Math.max(.45, Math.min(7, (zoomSel || v3.zoom) * f));
 }
 
 function impostaModo(tre) {
@@ -820,7 +878,7 @@ $('#btnGira').onclick = () => impostaGira(!gira);
 elVista.addEventListener('wheel', e => {
   e.preventDefault();
   const f = Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0018));
-  if (modo3d) zoom3d(f); else zoomIn(f, e.clientX, e.clientY);
+  if (modo3d) zoom3d(f); else zoomMorbido(f, e.clientX, e.clientY);
 }, { passive:false });
 const puntatori = new Map(); let trascinato = false, inizio = null, velMis = 0, velMisP = 0;
 elVista.addEventListener('pointerdown', e => {
@@ -828,7 +886,8 @@ elVista.addEventListener('pointerdown', e => {
   puntatori.set(e.pointerId, { x:e.clientX, y:e.clientY });
   trascinato = false; inizio = { x:e.clientX, y:e.clientY, vx:vista.x, vy:vista.y, d:distanza(), s:vista.s, c:centro(), yaw:v3.yaw, pitch:v3.pitch, zoom:v3.zoom };
   cancelAnimationFrame(animazione);
-  if (modo3d) { inizio.t = performance.now(); inizio.ux = e.clientX; inizio.uy = e.clientY; velMis = 0; velMisP = 0; }
+  fermaRotella();
+  if (modo3d) { inizio.t = performance.now(); inizio.ux = e.clientX; inizio.uy = e.clientY; velMis = 0; velMisP = 0; bers3 = null; }
 });
 elVista.addEventListener('pointermove', e => {
   if (!puntatori.has(e.pointerId)) {                      // solo passaggio del mouse
@@ -845,7 +904,7 @@ elVista.addEventListener('pointermove', e => {
     if (!trascinato) return;
     if (modo3d) {
       if (meta3) { meta3 = null; inizio.yaw = v3.yaw; inizio.pitch = v3.pitch; inizio.x = e.clientX; inizio.y = e.clientY; return; }
-      v3.yaw = inizio.yaw + dx * .0085; v3.pitch = Math.max(-1.45, Math.min(1.45, inizio.pitch + dy * .0085));
+      bers3 = { yaw:inizio.yaw + dx * .0085, pitch:Math.max(-1.45, Math.min(1.45, inizio.pitch + dy * .0085)) };
       // velocità del dito/mouse (media mobile), per lo slancio al rilascio
       const ora = performance.now(), dtm = Math.max(1, ora - inizio.t) / 1000;
       velMis += ((e.clientX - inizio.ux) * .0085 / dtm - velMis) * .35;
@@ -1077,19 +1136,19 @@ function apri(p) {
   det.hidden = false; det.scrollTop = 0; detAperto = true;
   detFoto.classList.remove('pronta');
   cancellaAnim();
-  animDet = detFoto.animate(fotogrammi(p), { duration:780, easing:'cubic-bezier(.7,0,.2,1)' });
+  animDet = detFoto.animate(fotogrammi(p), { duration:860, easing:'cubic-bezier(.65,0,.15,1)' });
   animDet.onfinish = () => { detFoto.classList.add('pronta'); animDet = null; };
   requestAnimationFrame(() => det.classList.add('aperto'));
   avviaModello();
   setTimeout(() => $('#detChiudi').focus({ preventScroll:true }), 400);
 }
-function chiudiDettaglio(p, durata = 560) {   // la foto torna nel suo pallino (promessa: finisce a animazione conclusa)
+function chiudiDettaglio(p, durata = 620) {   // la foto torna nel suo pallino (promessa: finisce a animazione conclusa)
   return new Promise(fatto => {
     if (!detAperto) { fatto(); return; }
     det.classList.remove('aperto'); detFoto.classList.remove('pronta');
     cancellaAnim();
     const [da, a] = fotogrammi(p);
-    animDet = detFoto.animate([a, da], { duration:durata, easing:'cubic-bezier(.6,0,.3,1)', fill:'forwards' });
+    animDet = detFoto.animate([a, da], { duration:durata, easing:'cubic-bezier(.55,0,.2,1)', fill:'forwards' });
     animDet.onfinish = () => { animDet.cancel(); animDet = null; det.hidden = true; detAperto = false; fatto(); };
   });
 }
@@ -1144,18 +1203,21 @@ function caricaModello(cat) {
 }
 function avviaModello() {
   mv.velYaw = Math.PI * 2 / MV_GIRO * 5;     // entra con uno slancio che rallenta fino alla rotazione normale
-  mv.pitch = MV_PITCH + .5; mv.velPitch = 0; mv.zoom = 1;
+  mv.pitch = MV_PITCH + .5; mv.velPitch = 0; mv.zoom = 1; mv.zoomB = 1;
   if (!mv.attivo) { mv.attivo = true; mv.t = 0; requestAnimationFrame(cicloModello); }
 }
 function cicloModello(t) {
   if (!detAperto) { mv.attivo = false; return; }
   const dt = Math.min(.05, (t - (mv.t || t)) / 1000); mv.t = t;
-  if (!mv.drag) {
+  if (mv.drag) {
+    const e = smorza(dt, 24); mv.yaw += (mv.drag.by - mv.yaw) * e; mv.pitch += (mv.drag.bp - mv.pitch) * e;
+  } else {
     mv.velYaw += (Math.PI * 2 / MV_GIRO - mv.velYaw) * smorza(dt, 1.6);
     mv.yaw += mv.velYaw * dt;
     mv.velPitch *= Math.exp(-dt * 6);
     mv.pitch += mv.velPitch * dt + (MV_PITCH - mv.pitch) * smorza(dt, 3);
   }
+  mv.zoom *= Math.pow((mv.zoomB || mv.zoom) / mv.zoom, smorza(dt, 10));
   mv.alfa = Math.min(1, mv.alfa + dt * 2.2);
   disegnaModello();
   requestAnimationFrame(cicloModello);
@@ -1192,11 +1254,11 @@ function disegnaModello() {
 }
 detTela.addEventListener('pointerdown', e => {
   detTela.setPointerCapture(e.pointerId); detTela.classList.add('trascina');
-  mv.drag = { x:e.clientX, y:e.clientY, yaw:mv.yaw, pitch:mv.pitch, t:performance.now(), ux:e.clientX, uy:e.clientY, v:0, vp:0 };
+  mv.drag = { x:e.clientX, y:e.clientY, yaw:mv.yaw, pitch:mv.pitch, by:mv.yaw, bp:mv.pitch, t:performance.now(), ux:e.clientX, uy:e.clientY, v:0, vp:0 };
 });
 detTela.addEventListener('pointermove', e => {
   const d = mv.drag; if (!d) return;
-  mv.yaw = d.yaw + (e.clientX - d.x) * .01; mv.pitch = Math.max(-1.5, Math.min(1.5, d.pitch + (e.clientY - d.y) * .01));
+  d.by = d.yaw + (e.clientX - d.x) * .01; d.bp = Math.max(-1.5, Math.min(1.5, d.pitch + (e.clientY - d.y) * .01));
   const ora = performance.now(), dtm = Math.max(1, ora - d.t) / 1000;
   d.v += ((e.clientX - d.ux) * .01 / dtm - d.v) * .35; d.vp += ((e.clientY - d.uy) * .01 / dtm - d.vp) * .35;
   d.t = ora; d.ux = e.clientX; d.uy = e.clientY;
@@ -1209,7 +1271,7 @@ const fineModello = () => {
   mv.drag = null; detTela.classList.remove('trascina');
 };
 detTela.addEventListener('pointerup', fineModello); detTela.addEventListener('pointercancel', fineModello);
-detTela.addEventListener('wheel', e => { e.preventDefault(); mv.zoom = Math.max(.6, Math.min(2.4, mv.zoom * Math.exp(-e.deltaY * .0015))); }, { passive:false });
+detTela.addEventListener('wheel', e => { e.preventDefault(); mv.zoomB = Math.max(.6, Math.min(2.4, (mv.zoomB || mv.zoom) * Math.exp(-e.deltaY * .0015))); }, { passive:false });
 
 /* ---------- ricerca ---------- */
 const ric = $('#ricerca'), inp = $('#ricInput'), lista = $('#ricLista');
@@ -1277,6 +1339,54 @@ addEventListener('keydown', e => {
   else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && modo3d) { meta3 = null; velPitch += e.key === 'ArrowUp' ? -1.2 : 1.2; }
   else if (e.key === '3') impostaModo(!modo3d);
 });
+</script>
+<script>
+/* ===== passaggio animato tra le due mappe =====
+   in uscita: un cerchio parte dal pulsante e copre la pagina, poi si cambia mappa nella stessa scheda;
+   in arrivo: il velo è già lì e si richiude dentro al pulsante che riporta indietro. Ctrl/Cmd-clic apre ancora un'altra scheda. */
+(() => {
+  const ov = document.getElementById('passaggio'), btn = document.getElementById('vaiStorica');
+  if (!ov || !btn) return;
+  const ridotto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ico = ov.querySelector('.pass-ico'), nome = ov.querySelector('.pass-nome'), mio = [ico.innerHTML, nome.textContent];
+  const DEST = ["<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" stroke-linejoin=\"round\"><path d=\"M3.5 6.2l5.3-2 6.4 2 5.3-2v13.6l-5.3 2-6.4-2-5.3 2z\"/><path d=\"M8.8 4.2v13.6M15.2 6.2v13.6\"/></svg>", "Mappa storica"];
+  const centro = () => { const r = btn.getBoundingClientRect(); return r.width ? { x:r.left + r.width / 2, y:r.top + r.height / 2 } : { x:innerWidth / 2, y:innerHeight / 2 }; };
+  const raggio = c => Math.hypot(Math.max(c.x, innerWidth - c.x), Math.max(c.y, innerHeight - c.y)) + 24;
+  const cerchio = (c, r) => `circle(${r}px at ${c.x}px ${c.y}px)`;
+  let anim = null;
+  btn.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const url = btn.href;
+    try { sessionStorage.setItem('passaggio', JSON.stringify({ t:Date.now() })); } catch (_) {}
+    if (ridotto) { location.href = url; return; }
+    [ico.innerHTML, nome.textContent] = DEST;
+    const c = centro();
+    ov.classList.remove('esce', 'mostra'); ov.classList.add('attivo');
+    if (anim) anim.cancel();
+    anim = ov.animate([{ clipPath:cerchio(c, 0) }, { clipPath:cerchio(c, raggio(c)) }], { duration:700, easing:'cubic-bezier(.7,0,.2,1)', fill:'forwards' });
+    setTimeout(() => ov.classList.add('mostra'), 320);
+    setTimeout(() => { location.href = url; }, 1020);
+  });
+  function rivela() {
+    [ico.innerHTML, nome.textContent] = mio;
+    ov.classList.add('attivo', 'mostra');
+    document.documentElement.classList.remove('in-arrivo');
+    if (ridotto) { ov.classList.remove('attivo', 'mostra'); return; }
+    const c = centro();
+    if (anim) anim.cancel();
+    requestAnimationFrame(() => ov.classList.add('esce'));
+    anim = ov.animate([{ clipPath:cerchio(c, raggio(c)) }, { clipPath:cerchio(c, 0) }], { duration:820, delay:160, easing:'cubic-bezier(.65,0,.2,1)', fill:'forwards' });
+    anim.onfinish = () => { ov.classList.remove('attivo', 'mostra', 'esce'); anim.cancel(); anim = null; };
+  }
+  if (document.documentElement.classList.contains('in-arrivo')) {
+    let fatto = false;
+    const via = () => { if (fatto) return; fatto = true; requestAnimationFrame(() => requestAnimationFrame(rivela)); };
+    if (document.readyState === 'complete') setTimeout(via, 260); else addEventListener('load', () => setTimeout(via, 180));
+    setTimeout(via, 2200);          // se qualcosa tarda a caricare, il velo si apre comunque
+  }
+  addEventListener('pageshow', e => { if (e.persisted && ov.classList.contains('attivo')) rivela(); });   // tasto "indietro"
+})();
 </script>
 </body>
 </html>
