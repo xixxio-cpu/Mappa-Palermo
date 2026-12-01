@@ -77,7 +77,8 @@
   #btnGira { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + (var(--zh) * 141.07 / 126.08 + 8px) * 3 + 4px); display:none; }
   body.modo3d #btnGira { display:grid; }
   /* collegamento alla Mappa storica di Palermo (solo icona, si apre in un'altra scheda) */
-  #vaiStorica { top:57px; left:calc(10px + min(260px, 100vw - 20px) + 10px); text-decoration:none; }
+  #vaiStorica { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + (var(--zh) * 141.07 / 126.08 + 8px) * 4 + 4px); text-decoration:none; }
+  body:not(.modo3d) #vaiStorica { left:calc(10px + var(--zh) * 292.95 / 126.08 + 12px + (var(--zh) * 141.07 / 126.08 + 8px) * 3 + 4px); }   /* in 2D prende il posto della pausa */
   #vaiStorica svg { width:21px; height:21px; }
   #btnGira .icona-pausa { display:none; } #btnGira[aria-pressed="true"] .icona-pausa { display:block; } #btnGira[aria-pressed="true"] .icona-play { display:none; }
   #btn3d[aria-pressed="true"] .cubo { animation:cuboGira 4s linear infinite; transform-origin:12px 12px; }
@@ -291,7 +292,8 @@
     #titolo .prova { margin-left:5px; font-size:10px; vertical-align:2px; }
     #btn3d { top:58px; left:10px; }
     #btnGira { top:58px; left:calc(10px + var(--zh) * 141.07 / 126.08 + 8px); }
-    #vaiStorica { top:58px; left:calc(10px + (var(--zh) * 141.07 / 126.08 + 8px) * 2); height:var(--zh); }
+    #vaiStorica { top:58px; left:calc(10px + (var(--zh) * 141.07 / 126.08 + 8px) * 2); }
+    body:not(.modo3d) #vaiStorica { top:58px; left:calc(10px + var(--zh) * 141.07 / 126.08 + 8px); }
     #ricerca { top:106px; width:calc(100vw - 20px); }
     #ricerca.attiva { width:calc(100vw - 20px); }
     #legenda { top:auto; bottom:12px; right:10px; width:200px; max-height:46vh; }
