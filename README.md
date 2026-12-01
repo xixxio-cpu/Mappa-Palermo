@@ -1,6 +1,6 @@
 # Mappa t-SNE · Arredo urbano di Palermo
 
-Una mappa t-SNE di 162 fotografie del centro storico di Palermo: lampioni, chiusini, grate, cancellate, fontanelle e chioschi.
+Una mappa t-SNE di 161 fotografie del centro storico di Palermo: lampioni, chiusini, grate, cancellate, fontanelle e chioschi.
 Ogni foto è un punto, e le foto che si somigliano finiscono vicine.
 La pagina si apre in **3D**: la nuvola gira da sola e si ruota trascinando. Il pulsante con il cubo passa alla mappa **2D**.
 Sullo sfondo girano i modelli 3D in wireframe degli oggetti dell'archivio: lampione, lampione a mensola, candelabro, chiusino, grata, fontanella, chiosco, dissuasori, cancellata.
@@ -14,7 +14,7 @@ IMMAGINI → EMBEDDING NUMERICI → t-SNE → MAPPA VISIVA → INTERPRETAZIONE C
 
 | Cartella / file | Contenuto |
 |---|---|
-| `01_immagini/` | le 162 foto, `IMG_0001.jpg` … `IMG_0162.jpg` (lato lungo 1024 px) |
+| `01_immagini/` | le 161 foto, `IMG_0001.jpg` … `IMG_0162.jpg` (IMG_0044 tolta dal database) (lato lungo 1024 px) |
 | `02_database/database_immagini.csv` | il database: una riga per foto, nello stesso ordine dei punti |
 | `05_mappa/tsne.json` | il risultato letto dalla pagina (coordinate, dati della foto, immagini più simili) |
 | `05_mappa/tsne_coordinate.csv` | `id, filename, x, y`: le coordinate t-SNE 2D da consegnare |
@@ -28,7 +28,7 @@ IMMAGINI → EMBEDDING NUMERICI → t-SNE → MAPPA VISIVA → INTERPRETAZIONE C
 ## Come funziona
 
 1. **Embedding.** GitHub Actions apre ogni foto con il modello **CLIP ViT-B/32**, che la trasforma in un vettore di 512 numeri. Il vettore descrive il contenuto visivo della foto.
-2. **t-SNE.** I 162 vettori vengono ridotti due volte: a 2 dimensioni per la mappa piana e a 3 per la vista 3D, con perplessità 30 e seme fisso 42. Così la mappa resta uguale a ogni calcolo.
+2. **t-SNE.** I 161 vettori vengono ridotti due volte: a 2 dimensioni per la mappa piana e a 3 per la vista 3D, con perplessità 30 e seme fisso 42. Così la mappa resta uguale a ogni calcolo.
 3. **Immagini più simili.** Per ogni foto vengono salvate le 6 foto più vicine nello spazio degli embedding. Questa vicinanza è più affidabile della distanza sulla mappa.
 4. **Mappa.** `index.html` legge `05_mappa/tsne.json` e mostra le foto. Il colore dell'anello indica la categoria del database.
 

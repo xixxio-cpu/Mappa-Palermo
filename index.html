@@ -419,7 +419,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&
 const COLORI = {
   'Lampione su palo':'#25aeb5', 'Lampione a palo alto con braccio':'#5fd0d8', 'Lampione a mensola':'#a6eaf0', 'Basamento di lampione':'#3c86d9',
   'Candelabro in ghisa':'#8f80f2', 'Chiusino':'#e0a458', 'Caditoia / scolo':'#cf7d3a', 'Grata di finestra':'#e86f6f', 'Cancellata / recinzione':'#d9568f',
-  'Griglia di protezione':'#b46ddb', 'Fontanella':'#6fcf7f', 'Chiosco':'#f2c94c', 'Targa stradale':'#f4f1e6', 'Dissuasore':'#9aa9ad'
+  'Griglia di protezione':'#b46ddb', 'Fontanella':'#6fcf7f', 'Chiosco':'#f2c94c', 'Targa stradale':'#f4f1e6', 'Dissuasore':'#9aa9ad',
+  'Lampione':'#1d8c99', 'Lampione a Palo Alto':'#7fe3c9', 'Fossa Granaia':'#c49a6c'
 };
 function colore(cat) {
   if (COLORI[cat]) return COLORI[cat];
@@ -1180,7 +1181,8 @@ function formattaData(d) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return
 const MODELLO_CAT = {
   'Lampione su palo':'lampione', 'Lampione a palo alto con braccio':'lampioneAlto', 'Lampione a mensola':'mensola', 'Basamento di lampione':'basamento',
   'Candelabro in ghisa':'candelabro', 'Chiusino':'chiusino', 'Caditoia / scolo':'caditoia', 'Grata di finestra':'grata', 'Cancellata / recinzione':'cancellata',
-  'Griglia di protezione':'griglia', 'Fontanella':'fontanella', 'Chiosco':'chiosco', 'Targa stradale':'targa', 'Dissuasore':'dissuasore'
+  'Griglia di protezione':'griglia', 'Fontanella':'fontanella', 'Chiosco':'chiosco', 'Targa stradale':'targa', 'Dissuasore':'dissuasore',
+  'Lampione':'lampione', 'Lampione a Palo Alto':'lampioneAlto', 'Fossa Granaia':'chiusino'
 };
 const NOME_MODELLO = {
   lampione:'Lampione su palo', lampioneAlto:'Lampione a pastorale', mensola:'Lampione a mensola', basamento:'Basamento in ghisa', candelabro:'Candelabro a due bracci',
