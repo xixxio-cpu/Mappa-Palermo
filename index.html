@@ -398,8 +398,6 @@ try { var pg = JSON.parse(sessionStorage.getItem('passaggio') || 'null'); sessio
   <div class="det-testi" id="detTesti">
     <div class="sch-intest"><h2 class="sch-titolo" id="detTitolo"></h2><div class="sch-meta" id="detMeta"></div></div>
     <div class="sch-desc" id="detDesc"></div>
-    <div class="sch-sez">Immagini più simili<small>somiglianza calcolata sugli embedding</small></div>
-    <div class="sch-simili" id="detSimili"></div>
     <div class="sch-azioni" id="detAzioni"></div>
   </div>
   <button class="sch-chiudi det-chiudi" id="detChiudi" type="button" aria-label="Chiudi"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
@@ -1102,17 +1100,11 @@ function riempi(p) {
   $('#detConta').innerHTML = `<i></i>${esc(p.category)} <b>${pos} / ${lista.length}</b>`;
   $('#detPrec').hidden = $('#detSucc').hidden = lista.length < 2;
   const righe = [];
+  if (p.periodo) righe.push(`<p class="det-periodo"><b>Periodo storico</b> · ${esc(p.periodo)}</p>`);
+  if (p.descrizione) righe.push(`<p>${esc(p.descrizione)}</p>`);
   if (p.notes) righe.push(`<p>${esc(p.notes)}</p>`);
   if (p.luogo) righe.push(`<p><b>Luogo</b> · ${esc(p.luogo)}</p>`);
-  if (p.data) righe.push(`<p><b>Scatto</b> · ${esc(formattaData(p.data))}${p.ora ? ', ore ' + esc(p.ora.slice(0, 5)) : ''}</p>`);
-  righe.push(`<p><b>Fonte</b> · ${esc(p.source || 'non nota')}${p.author && p.author !== 'non noto' ? ' · ' + esc(p.author) : ''}</p>`);
-  righe.push(`<p><b>File</b> · ${esc(p.filename)}${p.file_originale ? ' (originale ' + esc(p.file_originale) + ')' : ''}</p>`);
   $('#detDesc').innerHTML = righe.join('');
-  $('#detSimili').innerHTML = p.vicini.map((id, k) => {
-    const v = perId.get(id); if (!v) return '';
-    const perc = p.somiglianza ? Math.round(p.somiglianza[k] * 100) : null;
-    return `<button type="button" data-id="${esc(id)}" style="--c:${v.c}" title="${esc(v.id + ' · ' + v.subject)}"><img alt="${esc(v.subject)}" src="${CARTELLA_MINI + encodeURIComponent(v.filename)}">${perc !== null ? `<span>${perc}%</span>` : ''}</button>`;
-  }).join('');
   const az = [`<button type="button" class="pieno" id="detApriFoto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg>Apri la foto</button>`];
   if (p.lat && p.lon) az.push(`<a href="https://www.openstreetmap.org/?mlat=${encodeURIComponent(p.lat)}&mlon=${encodeURIComponent(p.lon)}#map=19/${encodeURIComponent(p.lat)}/${encodeURIComponent(p.lon)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a6.5 6.5 0 0 0-6.5 6.5c0 4.9 6.5 12.5 6.5 12.5S18.5 13.9 18.5 9A6.5 6.5 0 0 0 12 2.5zm0 9a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>Dove è stata scattata</a>`);
   $('#detAzioni').innerHTML = az.join('');
@@ -1161,7 +1153,6 @@ function chiudi() {
   });
 }
 function cancellaAnim() { if (animDet) { animDet.onfinish = null; animDet.cancel(); animDet = null; } }
-$('#detSimili').onclick = e => { const b = e.target.closest('button'); if (b) apri(perId.get(b.dataset.id)); };
 $('#detChiudi').onclick = chiudi;
 $('#detPrec').onclick = () => naviga(-1);
 $('#detSucc').onclick = () => naviga(1);
@@ -1283,7 +1274,7 @@ function cerca() {
   const q = norm(inp.value.trim());
   ric.classList.toggle('piena', !!inp.value);
   if (!q) { lista.innerHTML = ''; ric.classList.remove('aperta'); inp.setAttribute('aria-expanded', 'false'); return; }
-  risultati = punti.filter(p => norm([p.id, p.subject, p.category, p.luogo, p.notes].join(' ')).includes(q)).slice(0, 40);
+  risultati = punti.filter(p => norm([p.id, p.subject, p.category, p.luogo, p.notes, p.descrizione, p.periodo].join(' ')).includes(q)).slice(0, 40);
   attivo = risultati.length ? 0 : -1;
   const evid = s => { const t = esc(s), i = norm(s).indexOf(q); return i < 0 ? t : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length)); };
   lista.innerHTML = risultati.length ? risultati.map((p, k) => `<li role="option" data-k="${k}" class="${k === attivo ? 'att' : ''}" style="--c:${p.c}"><img alt="" src="${CARTELLA_MINI + encodeURIComponent(p.filename)}"><span class="ric-nome">${evid(p.subject)}<small>${esc(p.id)} · ${esc(p.category)}</small></span></li>`).join('')
