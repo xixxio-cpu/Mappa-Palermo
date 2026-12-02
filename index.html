@@ -1456,6 +1456,8 @@ addEventListener('keydown', e => {
   /* ===== Y ===== */
   #firma { position:fixed; inset:0; z-index:9000; display:block; opacity:0; transition:opacity .45s ease; cursor:grab; touch-action:none;
            background:radial-gradient(ellipse at 50% 55%, rgba(19,32,61,.96) 0, rgba(6,11,24,.98) 70%); }
+  #firma[hidden] { display:none; }                          /* chiuso: non deve coprire niente */
+  #firma:not(.su) { pointer-events:none; }
   #firma.su { opacity:1; }
   #firma.trascina { cursor:grabbing; }
   #firma::before { content:''; position:absolute; inset:0; pointer-events:none; opacity:.35;
