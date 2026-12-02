@@ -1450,5 +1450,178 @@ addEventListener('keydown', e => {
   addEventListener('pageshow', e => { if (e.persisted && ov.classList.contains('attivo')) rivela(); });   // tasto "indietro"
 })();
 </script>
+<div id="firma" hidden aria-hidden="true"><canvas id="firmaTela"></canvas>
+  <div class="firma-testo"><div class="firma-tit">Gli autori</div><div class="firma-sot">Mappa t-SNE · Arredo urbano · Palermo</div><div class="firma-aiuto">premi Y per chiudere</div></div>
+</div>
+<style>
+  /* ===== easter egg: tasto Y, la firma degli autori in wireframe olografico ===== */
+  #firma { position:fixed; inset:0; z-index:9000; display:block; opacity:0; transition:opacity .45s ease; cursor:grab; touch-action:none;
+           background:radial-gradient(ellipse at 50% 55%, rgba(19,32,61,.9) 0, rgba(6,11,24,.94) 70%); }
+  #firma.su { opacity:1; }
+  #firma.trascina { cursor:grabbing; }
+  #firma::before { content:''; position:absolute; inset:0; pointer-events:none; opacity:.35;
+                   background:repeating-linear-gradient(0deg, rgba(120,225,232,.07) 0 1px, transparent 1px 4px); }
+  #firmaTela { position:absolute; inset:0; width:100%; height:100%; }
+  .firma-testo { position:absolute; left:0; right:0; bottom:7vh; text-align:center; pointer-events:none; color:#fff;
+                 opacity:0; transform:translateY(12px); transition:opacity .6s ease 1.5s, transform .8s cubic-bezier(.2,.8,.2,1) 1.5s; }
+  #firma.su .firma-testo { opacity:1; transform:none; }
+  .firma-tit { font-family:Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif; font-size:clamp(28px, 5vw, 46px); letter-spacing:.06em; text-transform:uppercase;
+               text-shadow:0 0 18px rgba(37,174,181,.8); }
+  .firma-sot { margin-top:4px; font:13px Arial, sans-serif; letter-spacing:.14em; text-transform:uppercase; color:#8fe3ea; }
+  .firma-aiuto { margin-top:14px; font:11px Arial, sans-serif; color:rgba(255,255,255,.45); letter-spacing:.08em; }
+</style>
+<script>
+/* ===== easter egg: premendo Y compaiono i due autori, scolpiti in linee come gli oggetti della mappa ===== */
+(() => {
+  const box = document.getElementById('firma'), tela = document.getElementById('firmaTela'), g = tela.getContext('2d');
+  const S = [];                                     // segmenti [x1,y1,z1,x2,y2,z2]
+  const seg = (a, b) => S.push([a[0], a[1], a[2], b[0], b[1], b[2]]);
+  const linea = pts => { for (let i = 1; i < pts.length; i++) seg(pts[i - 1], pts[i]); };
+  const giro = (f, n, chiuso = true) => { const p = []; for (let i = 0; i <= n; i++) { if (!chiuso && i === n) break; p.push(f(i / n)); } linea(p); };
+  let seme = 7; const caso = () => (seme = (seme * 16807) % 2147483647) / 2147483647;
+  const T = Math.PI * 2, rad = d => d * Math.PI / 180;
+  // ellissoide a fasce: paralleli e meridiani, con filtro sulla parte da disegnare
+  function ellissoide(o, c, r, latA, latB, nLat, nLon, lonA = -180, lonB = 180) {
+    for (let i = 0; i <= nLat; i++) {
+      const la = rad(latA + (latB - latA) * i / nLat), y = c[1] + r[1] * Math.sin(la), k = Math.cos(la);
+      giro(t => { const lo = rad(lonA + (lonB - lonA) * t); return [o + c[0] + r[0] * k * Math.sin(lo), y, c[2] + r[2] * k * Math.cos(lo)]; }, 40, lonB - lonA < 360);
+    }
+    for (let j = 0; j < nLon; j++) {
+      const lo = rad(lonA + (lonB - lonA) * (lonB - lonA < 360 ? j / (nLon - 1) : j / nLon));
+      giro(t => { const la = rad(latA + (latB - latA) * t), k = Math.cos(la); return [o + c[0] + r[0] * k * Math.sin(lo), c[1] + r[1] * Math.sin(la), c[2] + r[2] * k * Math.cos(lo)]; }, 16, false);
+    }
+  }
+  const anello = (o, y, rx, rz, z0 = 0, n = 40) => giro(t => [o + rx * Math.sin(t * T), y, z0 + rz * Math.cos(t * T)], n);
+  const cerchioFronte = (x, y, z, r, n = 24) => giro(t => [x + r * Math.cos(t * T), y + r * Math.sin(t * T), z], n);
+  function busto(o, collo) {                         // spalle e torace
+    const liv = [[collo, .2, .17], [.94, .4, .23], [.88, .6, .29], [.78, .7, .33], [.6, .68, .33], [.4, .6, .3], [.24, .52, .27]];   // spalle che scendono, busto da statua
+    liv.forEach(([y, rx, rz]) => anello(o, y, rx, rz));
+    for (let j = 0; j < 16; j++) { const a = j / 16 * T; linea(liv.map(([y, rx, rz]) => [o + rx * Math.sin(a), y, rz * Math.cos(a)])); }
+  }
+  function orecchie(o, cx, cy, cz) { for (const s of [-1, 1]) { giro(t => [o + s * cx, cy + .085 * Math.sin(t * T), cz + .055 * Math.cos(t * T)], 16); giro(t => [o + s * (cx - .005), cy + .05 * Math.sin(t * T), cz + .03 * Math.cos(t * T)], 12); } }
+
+  /* --- autore 1: testa rasata, occhiali tondi, barba lunga e folta, camicia con collo alla coreana --- */
+  const A = -.74;
+  ellissoide(A, [0, 1.58, 0], [.33, .43, .37], -30, 90, 8, 14);
+  orecchie(A, .335, 1.56, -.02);
+  for (const s of [-1, 1]) {
+    const cx = A + s * .145, cy = 1.6, cz = .375;
+    cerchioFronte(cx, cy, cz, .105); cerchioFronte(cx, cy, cz + .004, .122);                                 // montatura spessa
+    linea([[A + s * .267, 1.62, .36], [A + s * .33, 1.63, .2], [A + s * .345, 1.61, .02]]);                    // stanghetta
+    giro(t => [cx + .055 * Math.cos(t * T), cy - .005 + .022 * Math.sin(t * T), .37], 16);                    // occhio
+    linea([[cx - .08, 1.72, .36], [cx, 1.735, .37], [cx + .08, 1.725, .355]]);                               // sopracciglio
+  }
+  linea([[A - .028, 1.62, .395], [A, 1.635, .4], [A + .028, 1.62, .395]]);                                    // ponte degli occhiali
+  linea([[A, 1.6, .39], [A, 1.49, .45], [A - .045, 1.45, .41], [A, 1.44, .42], [A + .045, 1.45, .41], [A, 1.49, .45]]); // naso
+  ellissoide(A, [0, 1.22, .07], [.36, .42, .33], -88, 12, 7, 15, -115, 115);                                 // barba
+  for (let i = 0; i < 26; i++) {                                                                               // ciocche
+    const lo = rad(-108 + 216 * i / 25), y0 = 1.42 - caso() * .05, y1 = .86 + caso() * .1, p = [];
+    for (let k = 0; k <= 6; k++) { const y = y0 + (y1 - y0) * k / 6, la = Math.asin(Math.max(-1, Math.min(1, (y - 1.22) / .42))), kk = Math.cos(la) * 1.02, w = Math.sin(k * 1.7 + i) * .012;
+      p.push([A + .36 * kk * Math.sin(lo + w), y, .07 + .33 * kk * Math.cos(lo + w)]); }
+    linea(p);
+  }
+  for (const s of [-1, 1]) linea([[A, 1.425, .43], [A + s * .07, 1.415, .425], [A + s * .14, 1.37, .38], [A + s * .17, 1.31, .33]]); // baffi
+  linea([[A - .05, 1.375, .42], [A, 1.37, .425], [A + .05, 1.375, .42]]);                                    // bocca
+  busto(A, .98);
+  anello(A, 1.05, .2, .17);                                                                                    // collo alla coreana
+  linea([[A, .98, .19], [A, .88, .29], [A, .78, .33], [A, .6, .33], [A, .4, .3], [A, .24, .27]]);              // abbottonatura
+  for (const [y, z] of [[.84, .31], [.66, .335], [.46, .31]]) cerchioFronte(A, y, z + .005, .014, 10);
+
+  /* --- autore 2: berretto a coste con risvolto, capelli corti, mezzo sorriso, maglione girocollo --- */
+  const B = .74;
+  ellissoide(B, [0, 1.55, 0], [.31, .42, .35], -72, 14, 6, 14);                                               // viso
+  orecchie(B, .315, 1.52, -.01);
+  ellissoide(B, [0, 1.6, 0], [.345, .5, .385], 14, 90, 7, 0);                                                  // berretto: paralleli
+  for (let j = 0; j < 40; j++) {                                                                               // coste del berretto
+    const lo = j / 40 * T; giro(t => { const la = rad(32 + 55 * t), k = Math.cos(la); return [B + .345 * k * Math.sin(lo), 1.6 + .5 * Math.sin(la), .385 * k * Math.cos(lo)]; }, 8, false);
+  }
+  for (const [la, sc] of [[6, 1.06], [19, 1.08], [32, 1.06]]) { const a = rad(la); anello(B, 1.6 + .5 * Math.sin(a) - .06, .345 * Math.cos(a) * sc, .385 * Math.cos(a) * sc); } // risvolto
+  for (let j = 0; j < 40; j++) { const lo = j / 40 * T, k1 = Math.cos(rad(6)) * 1.06, k2 = Math.cos(rad(32)) * 1.06;
+    seg([B + .345 * k1 * Math.sin(lo), 1.6 + .5 * Math.sin(rad(6)) - .06, .385 * k1 * Math.cos(lo)], [B + .345 * k2 * Math.sin(lo), 1.6 + .5 * Math.sin(rad(32)) - .06, .385 * k2 * Math.cos(lo)]); }
+  linea([[B - .1, 1.6, .388], [B + .1, 1.6, .388], [B + .1, 1.7, .37], [B - .1, 1.7, .37], [B - .1, 1.6, .388]]);     // etichetta (vuota)
+  for (const s of [-1, 1]) {
+    const cx = B + s * .12;
+    giro(t => [cx + .06 * Math.cos(t * T), 1.53 + .022 * Math.sin(t * T) * (Math.sin(t * T) > 0 ? 1.1 : .8), .325], 18); // occhio
+    cerchioFronte(cx, 1.53, .33, .016, 10);                                                                     // pupilla
+    linea([[cx - .075, 1.62, .315], [cx - .01, 1.64, .33], [cx + .07, 1.625, .315]]);                         // sopracciglio
+    for (let k = 0; k < 4; k++) linea([[B + s * .3, 1.6 - k * .03, .1 - k * .03], [B + s * .31, 1.53 - k * .03, .07 - k * .03]]); // basette
+  }
+  linea([[B, 1.58, .345], [B + .01, 1.47, .4], [B - .035, 1.43, .37], [B, 1.425, .375], [B + .04, 1.43, .37]]);  // naso
+  linea([[B - .1, 1.345, .31], [B - .04, 1.33, .33], [B + .03, 1.33, .33], [B + .1, 1.35, .3]]);             // mezzo sorriso
+  linea([[B - .05, 1.31, .325], [B + .04, 1.312, .325]]);
+  for (let i = 0; i < 70; i++) {                                                                               // barba di qualche giorno
+    const lo = rad(-80 + caso() * 160), la = rad(-70 + caso() * 48), x = .31 * Math.cos(la) * Math.sin(lo), y = 1.55 + .42 * Math.sin(la), z = .35 * Math.cos(la) * Math.cos(lo) + .004;
+    if (Math.abs(x) < .06 && y > 1.29) continue;
+    seg([B + x, y, z], [B + x * 1.01, y - .014, z]);
+  }
+  giro(t => [B + .14 * Math.sin(t * T), 1.08 + .01 * Math.cos(t * T), .13 * Math.cos(t * T)], 24);           // collo
+  linea([[B - .13, 1.12, .04], [B - .14, .99, .05]]); linea([[B + .13, 1.12, .04], [B + .14, .99, .05]]);
+  busto(B, .98);
+  anello(B, 1.0, .21, .18); anello(B, .965, .23, .2);                                                          // girocollo a coste
+
+  /* --- disegno --- */
+  let aperto = false, t0 = 0, raf = 0, yaw = -.5, vel = .32, trasc = null, ultimo = 0;
+  function disegna(now) {
+    const dt = Math.min(.05, (now - (ultimo || now)) / 1000); ultimo = now;
+    const r = tela.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1);
+    if (tela.width !== Math.round(r.width * dpr)) { tela.width = Math.round(r.width * dpr); tela.height = Math.round(r.height * dpr); }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, r.width, r.height);
+    if (!trasc) { vel += (.22 - vel) * (1 - Math.exp(-dt * 1.2)); yaw += vel * dt; }
+    const t = (now - t0) / 1000, f = Math.min(r.width * .85, r.height * .55) * .4, D = 4.2, cx = r.width / 2, cy = r.height * .66;
+    const pitch = -.16, ca = Math.cos(yaw), sa = Math.sin(yaw), cb = Math.cos(pitch), sb = Math.sin(pitch);
+    const P = (x, y, z) => { y = -y; const x1 = x * ca + z * sa, z1 = -x * sa + z * ca, y2 = y * cb - z1 * sb, z2 = y * sb + z1 * cb, k = D / (D - z2); return [cx + x1 * f * k, cy + y2 * f * k, z2]; };
+    const sale = .1 + t * 1.25, sfarfallio = t < .5 ? .55 + .45 * Math.random() : 1;
+    // pedana olografica
+    g.lineWidth = 1; g.strokeStyle = `rgba(42,152,169,${(.4 * sfarfallio).toFixed(3)})`; g.beginPath();
+    for (const rr of [.6, 1.25, 1.75]) for (let i = 0; i <= 72; i++) { const a = i / 72 * T, q = P(rr * Math.cos(a), .24, rr * Math.sin(a)); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }
+    for (let i = 0; i < 24; i++) { const a = i / 24 * T + t * .2, q1 = P(1.25 * Math.cos(a), .24, 1.25 * Math.sin(a)), q2 = P(1.75 * Math.cos(a), .24, 1.75 * Math.sin(a)); g.moveTo(q1[0], q1[1]); g.lineTo(q2[0], q2[1]); }
+    g.stroke();
+    // i due busti: compaiono dal basso con una linea di scansione, le linee lontane più tenui
+    const fasce = [[], [], [], []];
+    for (const s of S) {
+      if (Math.min(s[1], s[4]) > sale) continue;
+      const a = P(s[0], s[1], s[2]), b = P(s[3], s[4], s[5]), z = (a[2] + b[2]) / 2;
+      fasce[Math.max(0, Math.min(3, Math.floor((z + 1.3) / 2.6 * 4)))].push(a[0], a[1], b[0], b[1]);
+    }
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    fasce.forEach((L, i) => {
+      if (!L.length) return;
+      const al = (.28 + i * .24) * sfarfallio;
+      g.beginPath(); for (let k = 0; k < L.length; k += 4) { g.moveTo(L[k], L[k + 1]); g.lineTo(L[k + 2], L[k + 3]); }
+      g.lineWidth = 6; g.strokeStyle = `rgba(37,174,181,${(al * .16).toFixed(3)})`; g.stroke();
+      g.lineWidth = 1.5; g.strokeStyle = `rgba(178,244,248,${al.toFixed(3)})`; g.stroke();
+    });
+    if (sale < 2.3) {                                  // anello di scansione che sale
+      g.beginPath();
+      for (let i = 0; i <= 72; i++) { const a = i / 72 * T, q = P(1.7 * Math.cos(a), sale, .55 * Math.sin(a)); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }
+      g.lineWidth = 2; g.strokeStyle = 'rgba(190,250,252,.85)'; g.shadowColor = 'rgba(37,174,181,.9)'; g.shadowBlur = 14; g.stroke(); g.shadowBlur = 0;
+    }
+    raf = requestAnimationFrame(disegna);
+  }
+  function apri() {
+    if (aperto) return; aperto = true;
+    box.hidden = false; box.setAttribute('aria-hidden', 'false'); void box.offsetWidth; box.classList.add('su');
+    t0 = performance.now(); ultimo = 0; yaw = -1.9; vel = 1.6;    // entra girando veloce e rallenta arrivando di fronte
+    cancelAnimationFrame(raf); raf = requestAnimationFrame(disegna);
+  }
+  function chiudi() {
+    if (!aperto) return; aperto = false;
+    box.classList.remove('su'); box.setAttribute('aria-hidden', 'true');
+    setTimeout(() => { if (!aperto) { box.hidden = true; cancelAnimationFrame(raf); } }, 480);
+  }
+  addEventListener('keydown', e => {
+    if (e.target.matches && e.target.matches('input, textarea')) return;
+    if (aperto && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); chiudi(); return; }
+    if ((e.key === 'y' || e.key === 'Y') && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); aperto ? chiudi() : apri(); }
+  }, true);
+  // trascinando si girano a mano; al rilascio riprendono a ruotare
+  box.addEventListener('pointerdown', e => { trasc = { x:e.clientX, yaw, t:performance.now(), mosso:false }; box.classList.add('trascina'); box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => {
+    if (!trasc) return; const dx = e.clientX - trasc.x; if (Math.abs(dx) > 4) trasc.mosso = true;
+    const n = trasc.yaw + dx * .008, now = performance.now(); vel = (n - yaw) / Math.max(.016, (now - trasc.t) / 1000); yaw = n; trasc.t = now;
+  });
+  box.addEventListener('pointerup', () => { if (!trasc) return; const m = trasc.mosso; trasc = null; box.classList.remove('trascina'); vel = Math.max(-4, Math.min(4, vel)); if (!m) chiudi(); });
+})();
+</script>
 </body>
 </html>
