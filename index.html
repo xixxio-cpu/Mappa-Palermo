@@ -1451,10 +1451,9 @@ addEventListener('keydown', e => {
 })();
 </script>
 <div id="firma" hidden aria-hidden="true"><canvas id="firmaTela"></canvas>
-  <div class="firma-testo"><div class="firma-tit">Gli autori</div><div class="firma-sot">Mappa t-SNE · Arredo urbano · Palermo</div><div class="firma-aiuto">premi Y per chiudere</div></div>
 </div>
 <style>
-  /* ===== easter egg: tasto Y, la firma degli autori in wireframe olografico ===== */
+  /* ===== Y ===== */
   #firma { position:fixed; inset:0; z-index:9000; display:block; opacity:0; transition:opacity .45s ease; cursor:grab; touch-action:none;
            background:radial-gradient(ellipse at 50% 55%, rgba(19,32,61,.9) 0, rgba(6,11,24,.94) 70%); }
   #firma.su { opacity:1; }
@@ -1471,7 +1470,7 @@ addEventListener('keydown', e => {
   .firma-aiuto { margin-top:14px; font:11px Arial, sans-serif; color:rgba(255,255,255,.45); letter-spacing:.08em; }
 </style>
 <script>
-/* ===== easter egg: premendo Y compaiono i due autori, scolpiti in linee come gli oggetti della mappa ===== */
+/* ===== Y: il Maestro e il Re, in linee come gli oggetti della mappa ===== */
 (() => {
   const box = document.getElementById('firma'), tela = document.getElementById('firmaTela'), g = tela.getContext('2d');
   const S = [];                                     // segmenti [x1,y1,z1,x2,y2,z2]
@@ -1506,7 +1505,8 @@ addEventListener('keydown', e => {
   orecchie(A, .335, 1.56, -.02);
   for (const s of [-1, 1]) {
     const cx = A + s * .145, cy = 1.6, cz = .375;
-    cerchioFronte(cx, cy, cz, .105); cerchioFronte(cx, cy, cz + .004, .122);                                 // montatura spessa
+    cerchioFronte(cx, cy, cz, .105); cerchioFronte(cx, cy, cz + .004, .122); cerchioFronte(cx, cy, cz + .008, .132);  // montatura spessa e tonda
+    for (let k = 0; k < 7; k++) { const a = k / 7 * T + s; cerchioFronte(cx + .115 * Math.cos(a), cy + .115 * Math.sin(a), cz + .012, .006, 6); }     // puntini sulla montatura
     linea([[A + s * .267, 1.62, .36], [A + s * .33, 1.63, .2], [A + s * .345, 1.61, .02]]);                    // stanghetta
     giro(t => [cx + .055 * Math.cos(t * T), cy - .005 + .022 * Math.sin(t * T), .37], 16);                    // occhio
     linea([[cx - .08, 1.72, .36], [cx, 1.735, .37], [cx + .08, 1.725, .355]]);                               // sopracciglio
@@ -1514,6 +1514,10 @@ addEventListener('keydown', e => {
   linea([[A - .028, 1.62, .395], [A, 1.635, .4], [A + .028, 1.62, .395]]);                                    // ponte degli occhiali
   linea([[A, 1.6, .39], [A, 1.49, .45], [A - .045, 1.45, .41], [A, 1.44, .42], [A + .045, 1.45, .41], [A, 1.49, .45]]); // naso
   ellissoide(A, [0, 1.22, .07], [.36, .42, .33], -88, 12, 7, 15, -115, 115);                                 // barba
+  for (const s of [-1, 1]) linea([[A + s * .33, 1.42, .05], [A + s * .37, 1.25, .12], [A + s * .3, 1.02, .2], [A + s * .16, .86, .27], [A, .8, .3]]); // contorno pieno della barba
+  for (let i = 0; i < 18; i++) { const x = -.28 + .56 * i / 17, y0 = 1.33 - Math.abs(x) * .3, p = [];             // riccioli sul davanti
+    for (let k = 0; k <= 7; k++) { const y = y0 - k * (y0 - .84 - Math.abs(x) * .5) / 7; p.push([A + x + Math.sin(k * 2.1 + i) * .012, y, .36 - Math.abs(x) * .45 + Math.sin(k * 1.3 + i) * .01]); }
+    linea(p); }
   for (let i = 0; i < 26; i++) {                                                                               // ciocche
     const lo = rad(-108 + 216 * i / 25), y0 = 1.42 - caso() * .05, y1 = .86 + caso() * .1, p = [];
     for (let k = 0; k <= 6; k++) { const y = y0 + (y1 - y0) * k / 6, la = Math.asin(Math.max(-1, Math.min(1, (y - 1.22) / .42))), kk = Math.cos(la) * 1.02, w = Math.sin(k * 1.7 + i) * .012;
@@ -1539,6 +1543,7 @@ addEventListener('keydown', e => {
   for (let j = 0; j < 40; j++) { const lo = j / 40 * T, k1 = Math.cos(rad(6)) * 1.06, k2 = Math.cos(rad(32)) * 1.06;
     seg([B + .345 * k1 * Math.sin(lo), 1.6 + .5 * Math.sin(rad(6)) - .06, .385 * k1 * Math.cos(lo)], [B + .345 * k2 * Math.sin(lo), 1.6 + .5 * Math.sin(rad(32)) - .06, .385 * k2 * Math.cos(lo)]); }
   linea([[B - .1, 1.6, .388], [B + .1, 1.6, .388], [B + .1, 1.7, .37], [B - .1, 1.7, .37], [B - .1, 1.6, .388]]);     // etichetta (vuota)
+  for (let i = 0; i < 9; i++) { const x = -.2 + i * .045; linea([[B + x, 1.69, .33], [B + x + .02, 1.665, .335], [B + x + .045, 1.67, .33]]); } // frangia sotto il risvolto
   for (const s of [-1, 1]) {
     const cx = B + s * .12;
     giro(t => [cx + .06 * Math.cos(t * T), 1.53 + .022 * Math.sin(t * T) * (Math.sin(t * T) > 0 ? 1.1 : .8), .325], 18); // occhio
@@ -1591,6 +1596,16 @@ addEventListener('keydown', e => {
       g.lineWidth = 6; g.strokeStyle = `rgba(37,174,181,${(al * .16).toFixed(3)})`; g.stroke();
       g.lineWidth = 1.5; g.strokeStyle = `rgba(178,244,248,${al.toFixed(3)})`; g.stroke();
     });
+    if (t > 1.6) {                                     // i nomi, davanti a ciascun busto
+      const al = Math.min(1, (t - 1.6) / .8);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (const [o, nome] of [[A, 'IL MAESTRO'], [B, 'IL RE']]) {
+        const q = P(o, .1, .55), dav = Math.max(0, Math.min(1, (q[2] + .4) / .8));
+        g.font = `${Math.round(f * .16)}px Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif`;
+        g.fillStyle = `rgba(190,250,252,${(al * (.15 + .85 * dav)).toFixed(3)})`; g.shadowColor = 'rgba(37,174,181,.9)'; g.shadowBlur = 14;
+        g.fillText(nome, q[0], q[1]); g.shadowBlur = 0;
+      }
+    }
     if (sale < 2.3) {                                  // anello di scansione che sale
       g.beginPath();
       for (let i = 0; i <= 72; i++) { const a = i / 72 * T, q = P(1.7 * Math.cos(a), sale, .55 * Math.sin(a)); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }
